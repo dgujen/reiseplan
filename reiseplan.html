@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Reiseplan">
+<meta name="theme-color" content="#0f1720">
+<title>Reiseplan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: Abfahrtstafel – Suche oben, Verbindungen als aufklappbare Fahrpläne mit Linien-Chips */
+:root{
+  --bg:#f3f5f4; --card:#ffffff; --fg:#14201b; --muted:#5d6b65; --line:#d9dfdc;
+  --accent:#c8102e; --bus:#1f6f5c; --train:#c8102e; --tram:#2d5fa8; --walk:#7a847f; --warn:#b45309;
+  --sans:"IBM Plex Sans",-apple-system,system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1720; --card:#17222c; --fg:#e8eeeb; --muted:#93a29b; --line:#2a3a46;
+  --accent:#ff5a6e; --bus:#3fb594; --train:#ff5a6e; --tram:#6d9be0; --walk:#8b9690; --warn:#f0a040;
+  color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans);
+  padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto}
+h1{font-size:22px;margin:18px 0 12px;letter-spacing:-.01em}
+h1 span{color:var(--accent)}
+.search{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+.field{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:4px 0}
+.field label{width:42px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.field input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:500 16px var(--sans);padding:8px 0;outline:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input[type=date],.row input[type=time]{font:15px var(--sans);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+button{font:600 15px var(--sans);border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:10px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;flex:1}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:8px 10px;font-weight:500}
+.seg button.on{background:var(--fg);color:var(--bg)}
+.status{color:var(--muted);font-size:13px;margin:12px 2px}
+.err{color:var(--warn)}
+.conn{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.conn summary{list-style:none;padding:12px 14px;cursor:pointer;display:grid;gap:6px}
+.conn summary::-webkit-details-marker{display:none}
+.times{display:flex;justify-content:space-between;align-items:baseline;font:600 20px var(--mono);font-variant-numeric:tabular-nums}
+.times small{font:500 13px var(--sans);color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chip{font:600 12px var(--mono);color:#fff;padding:2px 7px;border-radius:5px}
+.chip.walk{background:transparent;color:var(--walk);border:1px dashed var(--walk)}
+.arrow{color:var(--muted);font-size:11px}
+.legs{border-top:1px solid var(--line);padding:6px 14px 12px}
+.leg{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;display:grid;gap:8px}
+.lh{display:flex;align-items:center;gap:8px;min-width:0}
+.lh .dir{color:var(--muted);font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rest{margin-left:auto;text-align:right;line-height:1.1;flex:none}
+.rest b{display:block;font:700 18px var(--mono);font-variant-numeric:tabular-nums;color:var(--fg)}
+.rest small{font-size:11px;color:var(--muted)}
+.rest.live b{color:var(--bus)}
+.rest.done b{color:var(--muted);font-size:15px}
+.stop{display:grid;grid-template-columns:22px 48px auto 1fr;gap:8px;align-items:center}
+.route{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.route .seg1{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.route .to{color:var(--muted);font-weight:700}
+.route .st{font-size:14px}
+.stop .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.xfer.umst{color:var(--fg);font-weight:700;font-size:14px}
+.xfer.umst b{color:var(--accent);font-size:16px;font-weight:800}
+.xfer{text-align:center;color:var(--muted);font-size:13px;padding:8px 0 0}
+.t{font:600 16px var(--mono);font-variant-numeric:tabular-nums}
+.st{min-width:0;font-weight:500;overflow-wrap:anywhere}
+.pl{font:800 14px var(--sans);background:#fff6b3;color:#c8102e;border:1.5px solid #f0d64a;border-radius:6px;padding:3px 8px;white-space:nowrap;letter-spacing:.01em}
+.pl.chg{border:2px dashed #c8102e}
+.pl.chg::after{content:" geändert";font-weight:600;font-size:11px}
+.mid{grid-column:2/4;display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px;padding:4px 0}
+.delay{color:var(--warn);font:600 12px var(--mono)}
+.foot{color:var(--muted);font-size:12px;margin-top:16px}
+.field{position:relative}
+.ac{position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.18);margin:4px 0 0;padding:4px 0;list-style:none;max-height:300px;overflow-y:auto}
+.ac li{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+.ac li[aria-selected=true],.ac li:hover{background:var(--bg)}
+.ac .ic{width:22px;text-align:center;font-size:15px;flex:none}
+.ac .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac .hint{color:var(--muted);font-size:12px;padding:8px 12px}
+.clr{border:0;background:transparent;color:var(--muted);padding:4px 6px;font-size:16px}
+@media (prefers-reduced-motion:no-preference){.conn{transition:transform .1s}.conn:active{transform:scale(.995)}}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 12px}
+.top h1{margin:0}
+.tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.tabs button{border:0;background:transparent;padding:7px 11px;font-size:14px;border-radius:8px;display:flex;align-items:center;gap:6px}
+.tabs button.on{background:var(--fg);color:var(--bg)}
+.cnt{background:var(--accent);color:#fff;border-radius:999px;font:700 11px var(--mono);padding:1px 6px}
+.acts{display:flex;gap:8px;padding-top:10px;flex-wrap:wrap}
+.acts button{flex:1}
+.save{background:#1d5fd1;border-color:#1d5fd1;color:#fff}
+.save.on{background:#dbe8ff;border-color:#1d5fd1;color:#1d5fd1}
+.del{color:var(--accent)}
+.sdate{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.conn.past{opacity:.55}
+#viewTrips h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 2px 8px}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:24px 16px;text-align:center;color:var(--muted);line-height:1.6}
+.srow{display:flex;align-items:center;gap:14px}
+.sstart{display:flex;flex-direction:column;align-items:flex-start;flex:none;min-width:58px}
+.sday{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.stime{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:800}
+.sline{flex:1;min-width:0;display:flex;align-items:baseline;gap:5px;white-space:nowrap;font-size:14px;letter-spacing:-.01em}
+.sline>.nb,.sline>b{flex:none}
+.stot{flex:none;margin-left:auto;font:800 13px var(--mono);color:#14201b;background:#fff6b3;border:1px solid #f0d64a;border-radius:5px;padding:1px 6px}
+.sfr{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.splaces{display:flex;flex-direction:column;min-width:0;flex:1}
+.sfrom{font-weight:600;overflow-wrap:anywhere}
+.sto{color:var(--muted);overflow-wrap:anywhere}
+.chev{color:var(--muted);font-size:22px;transition:transform .15s}
+details[open] .chev{transform:rotate(90deg)}
+.sinfo{color:var(--muted);font-size:13px;padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.live{border-radius:10px;padding:10px 12px;margin-top:8px;display:grid;gap:5px;font-size:13.5px;border:1px solid var(--line);background:var(--bg)}
+.live.ok{border-color:#2f9e6a}
+.live.warn{border-color:#e0a100;background:#fff6b3;color:#14201b}
+.live.bad{border-color:#c8102e;background:#ffe3e6;color:#14201b}
+.live .lt{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.live .lt span{font-weight:500;text-transform:none;letter-spacing:0;opacity:.7}
+.live .ll{font-size:12px;opacity:.8;padding-top:2px}
+.live a{color:inherit;font-weight:600}
+.ret{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid #1d5fd1;border-radius:10px;background:var(--bg)}
+.ret label{font-weight:600;font-size:14px}
+.ret input{font:600 16px var(--mono);padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+.retbtn{flex:1;background:#1d5fd1;border-color:#1d5fd1;color:#fff;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>Reise<span>plan</span></h1>
+    <nav class="tabs"><button type="button" id="tabSearch" class="on">Suche</button><button type="button" id="tabTrips">Meine Fahrten <span class="cnt" id="tripsCount" hidden></span></button></nav></header>
+  <section id="viewSearch">
+  <form class="search" id="f">
+    <div class="field"><label for="from">Von</label><input id="from" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Haltestelle, Adresse, Ort" value="Winterthur, Bolrebenweg" role="combobox" aria-autocomplete="list" aria-controls="ac-from" aria-expanded="false"><button type="button" class="clr" data-clear="from" aria-label="Start löschen">✕</button><ul class="ac" id="ac-from" role="listbox" hidden></ul></div>
+    <div class="field"><label for="to">Nach</label><input id="to" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Haltestelle, Adresse, Ort" value="Bern" role="combobox" aria-autocomplete="list" aria-controls="ac-to" aria-expanded="false"><button type="button" class="clr" data-clear="to" aria-label="Ziel löschen">✕</button><button type="button" id="swap" aria-label="Richtung tauschen">⇅</button><ul class="ac" id="ac-to" role="listbox" hidden></ul></div>
+    <div class="row">
+      <div class="seg"><button type="button" id="dep" class="on">Ab</button><button type="button" id="arr">An</button></div>
+      <input type="date" id="date"><input type="time" id="time">
+    </div>
+    <div class="row"><button type="button" id="now">Jetzt</button><button class="primary" type="submit">Verbindungen suchen</button></div>
+  </form>
+  <div class="status" id="status"></div>
+  <div id="list"></div>
+  </section>
+  <section id="viewTrips" hidden><div id="tripsList"></div></section>
+  <div class="foot">Daten: transport.opendata.ch (SBB/ZVV Fahrplan, live mit Verspätungen). Tippe auf eine Verbindung für Gleis/Kante jeder Teilstrecke.</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let isArrival=false;
+const pad=n=>String(n).padStart(2,"0");
+function setNow(){const d=new Date();$("date").value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;$("time").value=`${pad(d.getHours())}:${pad(d.getMinutes())}`}
+function hm(iso){if(!iso)return"–";const d=new Date(iso.replace(/([+-]\d\d)(\d\d)$/,"$1:$2"));return pad(d.getHours())+":"+pad(d.getMinutes())}
+function dur(s){const m=s.match(/(\d+)d(\d+):(\d+)/);if(!m)return s;const h=+m[1]*24+ +m[2];return(h?h+" h ":"")+(+m[3])+" min"}
+function kind(j){const c=(j.category||"").toUpperCase();
+  if(["B","BUS","NFB","KB","EXB","BN","BP"].includes(c))return"bus";
+  if(["T","TRAM","NFT"].includes(c))return"tram";
+  return"train"}
+function lineName(j){const c=j.category||"",n=j.number||"";const k=kind(j);
+  if(k==="bus")return"Bus "+n; if(k==="tram")return"Tram "+n;
+  return (c+(n&&!/^\d{3,}$/.test(n)?" "+n:"")).trim()||j.name}
+function plat(p,k){if(!p)return"";const v=p.replace("!","");return(k==="train"?"Gl. ":"Kante ")+v}
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function delay(stop){const d=stop.delay;return d&&d>0?`<span class="delay">+${d}'</span>`:""}
+
+function connHTML(c,i,mode){
+    const secs=c.sections||[];
+    const chips=secs.map(s=>s.journey
+      ?`<span class="chip" style="background:var(--${kind(s.journey)})">${esc(lineName(s.journey))}</span>`
+      :`<span class="chip walk">Fussweg</span>`).join('<span class="arrow">›</span>');
+    let prevArr=null;
+    const legs=secs.map(s=>{
+      const d=s.departure,a=s.arrival;
+      if(!s.journey){const min=s.walk&&s.walk.duration?Math.round(s.walk.duration/60):"";
+        return `<div class="xfer">🚶 Fussweg${min?" "+min+" min":""} nach ${esc(a.station.name)}</div>`}
+      let gap="";
+      if(prevArr&&d.departureTimestamp){const m=Math.round((d.departureTimestamp-prevArr)/60);
+        gap=`<div class="xfer umst">⇄ Umsteigezeit: <b>${m} min</b></div>`}
+      prevArr=a.arrivalTimestamp;
+      const k=kind(s.journey);
+      const dp=d.prognosis&&d.prognosis.platform, ap=a.prognosis&&a.prognosis.platform;
+      const dPl=plat(dp||d.platform,k)||(k==="train"?"Gleis –":"Kante –");
+      const aPl=plat(ap||a.platform,k)||(k==="train"?"Gleis –":"Kante –");
+      return `${gap}<div class="leg">
+        <div class="lh"><span class="chip" style="background:var(--${k})">${esc(lineName(s.journey))}</span>
+          <span class="dir">Richtung ${esc(s.journey.to)}</span><span class="rest" data-dep="${(d.prognosis&&d.prognosis.departure)||d.departure}" data-arr="${(a.prognosis&&a.prognosis.arrival)||a.arrival}"></span></div>
+        <div class="route">
+          <span class="seg1"><span class="t">${hm(d.departure)}</span>${delay(d)}
+          <span class="pl ${dp&&dp!==d.platform?"chg":""}">${esc(dPl)}</span>
+          <span class="st">${esc(d.station.name)}</span></span>
+          <span class="to">→</span>
+          <span class="seg1"><span class="t">${hm(a.arrival)}</span>${delay(a)}
+          <span class="st">${esc(a.station.name)}</span>
+          <span class="pl ${ap&&ap!==a.platform?"chg":""}">${esc(aPl)}</span></span>
+        </div>
+      </div>`}).join("");
+    const key=tripKey(c);
+    const actions=mode==="saved"
+      ?`<div class="ret"><label for="ret-${i}-${esc(key).replace(/[^a-z0-9]/gi,"")}">Rückfahrt ab</label><input type="time" class="rettime" id="ret-${i}-${esc(key).replace(/[^a-z0-9]/gi,"")}" value="${retDefault(c)}"><button type="button" class="retbtn" data-return="${esc(key)}">↩ Rückfahrt suchen</button></div><div class="acts"><button type="button" data-research="${esc(key)}">🔄 Live aktualisieren</button><button type="button" class="del" data-del="${esc(key)}">Löschen</button></div>`
+      :`<div class="acts"><button type="button" class="save ${isSaved(key)?"on":""}" data-save="${i}">${isSaved(key)?"★ Gespeichert":"☆ Fahrt speichern"}</button></div>`;
+    const past=toDate(c.to.arrival).getTime()<Date.now();
+    if(mode==="saved"){
+      return `<details class="conn saved${past?" past":""}" data-key="${esc(key)}"${openKeys.has(key)?" open":""}><summary>
+        <div class="srow"><span class="sline"><span class="nb">${esc(dateDE(c.from.departure))},</span><b class="stime">${hm(c.from.departure)}</b><span class="sfr">${esc(c.from.station.name)}</span><span class="nb">-</span><span class="sfr">${esc(c.to.station.name)}</span><b class="stime">${hm(c.to.arrival)}</b><span class="stot">${durShort(c.duration)}</span></span><span class="chev">›</span></div></summary>
+        <div class="legs">${past?"":statusHTML(c)}<div class="sinfo">Ankunft ${hm(c.to.arrival)} · ${dur(c.duration)} · ${c.transfers} Umst. <span class="chips">${chips}</span></div>${legs}${actions}</div></details>`}
+    return `<details class="conn"${i===0?" open":""}><summary>
+      <div class="times"><span>${hm(c.from.departure)} ${delay(c.from)}</span><small>${dur(c.duration)} · ${c.transfers} Umst.</small><span>${hm(c.to.arrival)}</span></div>
+      <div class="chips">${chips}</div></summary><div class="legs">${legs}${actions}</div></details>`}
+
+let current=[];
+const openKeys=new Set();
+function retDefault(c){const d=toDate(c.to.arrival);d.setMinutes(d.getMinutes()+120);
+  const end=toDate(c.from.departure);if(d.getDate()!==end.getDate())return"23:00";return pad(d.getHours())+":"+pad(d.getMinutes())}
+function statusHTML(c){
+  const out=[];let level="ok";
+  const rides=(c.sections||[]).filter(s=>s.journey);
+  if(c._missing){level="bad";out.push("❌ Diese Verbindung ist nicht mehr im aktuellen Fahrplan – möglicherweise <b>ausgefallen</b> oder geändert. Bitte neu suchen.")}
+  rides.forEach(s=>{const n=esc(lineName(s.journey)),d=s.departure,a=s.arrival,k=kind(s.journey);
+    if(d.delay>0){level=level==="bad"?"bad":"warn";out.push(`⏱ ${n}: Abfahrt <b>+${d.delay} min</b> verspätet (${hm(d.departure)} → ${hm(d.prognosis&&d.prognosis.departure||d.departure)})`)}
+    else if(a.delay>0){level=level==="bad"?"bad":"warn";out.push(`⏱ ${n}: Ankunft <b>+${a.delay} min</b> verspätet`)}
+    const dp=d.prognosis&&d.prognosis.platform;if(dp&&d.platform&&dp!==d.platform){level=level==="bad"?"bad":"warn";out.push(`🔀 ${n}: Abfahrt neu <b>${esc(plat(dp,k))}</b> statt ${esc(plat(d.platform,k))}`)}
+    const ap=a.prognosis&&a.prognosis.platform;if(ap&&a.platform&&ap!==a.platform){level=level==="bad"?"bad":"warn";out.push(`🔀 ${n}: Ankunft neu <b>${esc(plat(ap,k))}</b> statt ${esc(plat(a.platform,k))}`)}});
+  for(let i=1;i<rides.length;i++){
+    const arr=toDate(rides[i-1].arrival.prognosis&&rides[i-1].arrival.prognosis.arrival||rides[i-1].arrival.arrival).getTime();
+    const dep=toDate(rides[i].departure.prognosis&&rides[i].departure.prognosis.departure||rides[i].departure.departure).getTime();
+    const m=Math.round((dep-arr)/60000);
+    if(m<2){level="bad";out.push(`⚠️ Anschluss an ${esc(lineName(rides[i].journey))} <b>gefährdet</b> – nur noch ${m} min Umsteigezeit`)}}
+  if(!c._checked)return `<div class="live none">ℹ️ Noch kein Live-Status abgerufen. Tippe auf „Live aktualisieren“.${links()}</div>`;
+  if(!out.length)out.push("✅ Alles planmässig – keine Verspätungen oder Gleisänderungen gemeldet.");
+  const ago=Math.round((Date.now()-c._checked)/60000);
+  return `<div class="live ${level}"><div class="lt">Live-Status <span>· geprüft ${ago<1?"gerade eben":"vor "+ago+" min"}</span></div>${out.map(x=>`<div>${x}</div>`).join("")}${links()}</div>`}
+function links(){return `<div class="ll">Weitere Meldungen: <a href="https://www.sbb.ch/de" target="_blank" rel="noopener">SBB</a> · <a href="https://www.zvv.ch/de/fahrplan-und-informationen/haltestellenfahrplan.html" target="_blank" rel="noopener">ZVV</a></div>`}
+async function refreshTrip(k,btn){
+  const t=loadTrips().find(x=>tripKey(x)===k);if(!t)return;
+  if(btn)btn.textContent="Lädt…";
+  const d=toDate(t.from.departure);
+  const q=new URLSearchParams({from:t.from.station.name,to:t.to.station.name,date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,time:`${pad(d.getHours())}:${pad(d.getMinutes())}`,limit:4});
+  try{const r=await fetch("https://transport.opendata.ch/v1/connections?"+q);const j=await r.json();
+    const m=(j.connections||[]).find(c=>c.from.departure===t.from.departure);
+    const upd=m?Object.assign(m,{savedAt:t.savedAt,_checked:Date.now()}):Object.assign(t,{_missing:true,_checked:Date.now()});
+    storeTrips(loadTrips().map(x=>tripKey(x)===k?upd:x));renderTrips()}
+  catch(_){if(btn)btn.textContent="Offline – später nochmals"}}
+document.addEventListener("toggle",e=>{const el=e.target;if(!el.dataset||!el.dataset.key)return;const k=el.dataset.key;
+  if(el.open){openKeys.add(k);const t=loadTrips().find(x=>tripKey(x)===k);
+    if(t&&toDate(t.to.arrival).getTime()>Date.now()&&(!t._checked||Date.now()-t._checked>60000))refreshTrip(k)}
+  else openKeys.delete(k)},true);
+function render(conns){
+  current=conns;
+  if(!conns.length){$("list").innerHTML="";$("status").textContent="Keine Verbindungen gefunden. Prüfe die Haltestellennamen.";return}
+  $("status").textContent=`${conns[0].from.station.name} → ${conns[0].to.station.name}`;
+  $("list").innerHTML=conns.map((c,i)=>connHTML(c,i,"search")).join("");
+  tickRest();
+}
+
+// --- Meine Fahrten (lokal auf dem iPhone gespeichert) ---
+function tripKey(c){return c.from.departure+"|"+c.from.station.name+"|"+c.to.station.name}
+function loadTrips(){try{return JSON.parse(localStorage.getItem("trips")||"[]")}catch(_){return[]}}
+function storeTrips(t){try{localStorage.setItem("trips",JSON.stringify(t))}catch(_){}updateCount()}
+function isSaved(k){return loadTrips().some(t=>tripKey(t)===k)}
+function durShort(x){const m=String(x).match(/(\d+)d(\d+):(\d+)/);if(!m)return"";const h=+m[1]*24+ +m[2],mi=+m[3];return h?h+"h"+pad(mi):mi+"'"}
+function dateDE(iso){const d=toDate(iso);return pad(d.getDate())+"."+pad(d.getMonth()+1)+"."+String(d.getFullYear()).slice(2)}
+function dayLabel(iso){const d=toDate(iso),t=new Date();const same=(a,b)=>a.toDateString()===b.toDateString();
+  const tm=new Date(t);tm.setDate(t.getDate()+1);
+  if(same(d,t))return"Heute";if(same(d,tm))return"Morgen";
+  return d.toLocaleDateString("de-CH",{weekday:"short",day:"numeric",month:"short"})}
+function updateCount(){const n=loadTrips().length;$("tripsCount").textContent=n?n:"";$("tripsCount").hidden=!n}
+function renderTrips(){
+  const trips=loadTrips().sort((a,b)=>toDate(a.from.departure)-toDate(b.from.departure));
+  const now=Date.now();
+  const up=trips.filter(t=>toDate(t.to.arrival).getTime()>=now),old=trips.filter(t=>toDate(t.to.arrival).getTime()<now).reverse();
+  if(!trips.length){$("tripsList").innerHTML=`<div class="empty">Noch keine Fahrten gespeichert.<br>Öffne bei der Suche eine Verbindung und tippe auf <b>☆ Fahrt speichern</b>.</div>`;return}
+  $("tripsList").innerHTML=
+    (up.length?`<h2>Bevorstehend</h2>`+up.map(t=>connHTML(t,0,"saved")).join(""):"")+
+    (old.length?`<h2>Vergangen</h2>`+old.map(t=>connHTML(t,0,"saved")).join(""):"");
+  tickRest();
+}
+function showView(v){
+  $("viewSearch").hidden=v!=="search";$("viewTrips").hidden=v!=="trips";
+  $("tabSearch").classList.toggle("on",v==="search");$("tabTrips").classList.toggle("on",v==="trips");
+  if(v==="trips")renderTrips();
+  try{localStorage.setItem("view",v)}catch(_){}
+  window.scrollTo(0,0)}
+$("tabSearch").onclick=()=>showView("search");
+$("tabTrips").onclick=()=>showView("trips");
+
+document.addEventListener("click",async e=>{
+  const sv=e.target.closest("[data-save]");
+  if(sv){const c=current[+sv.dataset.save];if(!c)return;const k=tripKey(c);let t=loadTrips();
+    if(t.some(x=>tripKey(x)===k)){t=t.filter(x=>tripKey(x)!==k);sv.classList.remove("on");sv.textContent="☆ Fahrt speichern"}
+    else{t.push(Object.assign(JSON.parse(JSON.stringify(c)),{savedAt:Date.now()}));sv.classList.add("on");sv.textContent="★ Gespeichert"}
+    storeTrips(t);return}
+  const dl=e.target.closest("[data-del]");
+  if(dl){const btn=dl;if(btn.dataset.armed){storeTrips(loadTrips().filter(x=>tripKey(x)!==btn.dataset.del));renderTrips()}
+    else{btn.dataset.armed="1";btn.textContent="Wirklich löschen?";setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent="Löschen"}},3000)}return}
+  const rb=e.target.closest("[data-return]");
+  if(rb){const t=loadTrips().find(x=>tripKey(x)===rb.dataset.return);if(!t)return;
+    const tm=rb.parentElement.querySelector(".rettime").value;
+    if(!/^\d\d:\d\d$/.test(tm)){rb.parentElement.querySelector(".rettime").focus();return}
+    const d=toDate(t.from.departure);
+    $("from").value=t.to.station.name;$("to").value=t.from.station.name;
+    $("date").value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;$("time").value=tm;
+    isArrival=false;$("dep").classList.add("on");$("arr").classList.remove("on");
+    showView("search");search();return}
+  const rs=e.target.closest("[data-research]");
+  if(rs){refreshTrip(rs.dataset.research,rs)}
+});
+
+// Restfahrzeit pro Teilstrecke (Minuten bis Ankunft am Teilziel, live)
+const toDate=iso=>new Date(String(iso).replace(/([+-]\d\d)(\d\d)$/,"$1:$2"));
+function tickRest(){
+  const now=Date.now();
+  document.querySelectorAll(".rest").forEach(el=>{
+    const dep=toDate(el.dataset.dep).getTime(),arr=toDate(el.dataset.arr).getTime();
+    const ride=Math.round((arr-dep)/60000);
+    el.className="rest";
+    if(now>=arr){el.classList.add("done");el.innerHTML="<b>✓</b><small>angekommen</small>"}
+    else if(now>=dep){el.classList.add("live");el.innerHTML=`<b>${Math.ceil((arr-now)/60000)} min</b><small>Restfahrzeit</small>`}
+    else{el.innerHTML=`<b>${ride} min</b><small>ab in ${Math.ceil((dep-now)/60000)} min</small>`}
+  });
+}
+setInterval(tickRest,20000);
+
+async function search(e){
+  e&&e.preventDefault();
+  const from=$("from").value.trim(),to=$("to").value.trim();
+  if(!from||!to){$("status").textContent="Bitte Start und Ziel eingeben.";return}
+  try{localStorage.setItem("route",JSON.stringify({from,to}))}catch(_){}
+  $("status").textContent="Lade Verbindungen…";
+  const q=new URLSearchParams({from,to,date:$("date").value,time:$("time").value,isArrivalTime:isArrival?1:0,limit:6});
+  try{
+    const r=await fetch("https://transport.opendata.ch/v1/connections?"+q);
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const j=await r.json(); render(j.connections||[]);
+  }catch(err){$("status").innerHTML=`<span class="err">Fahrplan nicht erreichbar (${esc(err.message)}). Internetverbindung prüfen und nochmals versuchen.</span>`}
+}
+// --- Autocomplete (Fahrplan-Orte: Haltestellen, Adressen, POIs) ---
+function icon(l){const t=(l.icon||"").toLowerCase();
+  if(l.id&&/^\d{7}$/.test(l.id)||/train/.test(t))return t.includes("bus")?"🚌":t.includes("tram")?"🚋":"🚉";
+  if(t.includes("bus"))return"🚌"; if(t.includes("tram"))return"🚋";
+  if(l.type==="address"||!l.id)return"📍"; return"🚏"}
+function setupAC(inputId){
+  const inp=$(inputId),list=$("ac-"+inputId);let timer,ctrl,items=[],sel=-1;
+  const close=()=>{list.hidden=true;inp.setAttribute("aria-expanded","false");sel=-1};
+  const pick=i=>{const l=items[i];if(!l)return;inp.value=l.name;close();
+    const other=$(inputId==="from"?"to":"from");
+    if(other.value.trim()){inp.blur();search();$("status").scrollIntoView({behavior:"smooth",block:"start"})}
+    else other.focus()};
+  const paint=()=>{[...list.querySelectorAll("li")].forEach((li,i)=>li.setAttribute("aria-selected",i===sel))};
+  async function load(q){
+    ctrl&&ctrl.abort();ctrl=new AbortController();
+    try{
+      const r=await fetch("https://transport.opendata.ch/v1/locations?type=all&query="+encodeURIComponent(q),{signal:ctrl.signal});
+      const j=await r.json();
+      const seen=new Set();items=(j.stations||j.locations||[]).filter(l=>l.name&&!seen.has(l.name)&&seen.add(l.name)).slice(0,8);
+      if(!items.length){list.innerHTML='<div class="hint">Keine Treffer</div>'}
+      else list.innerHTML=items.map((l,i)=>`<li role="option" id="${inputId}-o${i}" data-i="${i}"><span class="ic">${icon(l)}</span><span class="nm">${esc(l.name)}</span></li>`).join("");
+      sel=-1;list.hidden=false;inp.setAttribute("aria-expanded","true");
+    }catch(e){if(e.name!=="AbortError"){list.innerHTML='<div class="hint">Vorschläge nicht verfügbar</div>';list.hidden=false}}
+  }
+  inp.addEventListener("input",()=>{clearTimeout(timer);const q=inp.value.trim();
+    if(q.length<2){close();return} timer=setTimeout(()=>load(q),200)});
+  inp.addEventListener("focus",()=>{inp.select&&setTimeout(()=>inp.select(),0)});
+  inp.addEventListener("keydown",e=>{
+    if(list.hidden)return;
+    if(e.key==="ArrowDown"){sel=Math.min(sel+1,items.length-1);paint();e.preventDefault()}
+    else if(e.key==="ArrowUp"){sel=Math.max(sel-1,0);paint();e.preventDefault()}
+    else if(e.key==="Enter"&&sel>=0){e.preventDefault();pick(sel)}
+    else if(e.key==="Escape")close()});
+  list.addEventListener("pointerdown",e=>{const li=e.target.closest("li");if(li){e.preventDefault();pick(+li.dataset.i)}});
+  inp.addEventListener("blur",()=>setTimeout(close,150));
+}
+setupAC("from");setupAC("to");
+document.querySelectorAll("[data-clear]").forEach(b=>b.onclick=()=>{const i=$(b.dataset.clear);i.value="";i.focus()});
+
+$("f").addEventListener("submit",search);
+$("now").onclick=()=>{setNow();search()};
+$("swap").onclick=()=>{const a=$("from").value;$("from").value=$("to").value;$("to").value=a;search()};
+$("dep").onclick=()=>{isArrival=false;$("dep").classList.add("on");$("arr").classList.remove("on")};
+$("arr").onclick=()=>{isArrival=true;$("arr").classList.add("on");$("dep").classList.remove("on")};
+try{const s=JSON.parse(localStorage.getItem("route")||"null");if(s){$("from").value=s.from;$("to").value=s.to}}catch(_){}
+setNow();search();updateCount();try{if(localStorage.getItem("view")==="trips")showView("trips")}catch(_){}
+setInterval(()=>{if(!$("viewTrips").hidden)tickRest()},20000);
+</script>
+</body>
+</html>
