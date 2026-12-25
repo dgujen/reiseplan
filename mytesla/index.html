@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyTesla"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f6f4"><meta name="robots" content="noindex">
-<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png?v=8"><link rel="icon" href="icon.png?v=8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>MyTesla</title>
 <style>/* required styles */
@@ -827,7 +827,7 @@ function synVerbinden(){var k=$("synk").value.trim();if(!k)return;var b=$("synb"
 document.addEventListener("submit",function(e){if(e.target.id==="synf"){e.preventDefault();synVerbinden()}});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)abgleich()});
 setInterval(function(){if(!document.hidden&&!G.box)abgleich()},60000);
-var VERSION="7";
+var VERSION="8";
 function neueVersion(){fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^\d+$/.test(v)||+v<=+VERSION)return;try{if(sessionStorage.getItem("mt_v")===v)return;sessionStorage.setItem("mt_v",v)}catch(e){return}location.replace("?v="+v)}).catch(function(){})}
 neueVersion();document.addEventListener("visibilitychange",function(){if(!document.hidden&&!sendet)neueVersion()});
 /* Eigene Listen (wie «Meine Maps») */
