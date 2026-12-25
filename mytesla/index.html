@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src https://api.myteslamate.com https://photon.komoot.io https://router.project-osrm.org https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.myteslamate.com https://photon.komoot.io https://router.project-osrm.org https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyTesla"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#15181c"><meta name="robots" content="noindex">
@@ -711,6 +711,12 @@ ul,ol{list-style:none;margin:10px 0 0;padding:0}
 .zeit{font-size:22px;font-weight:650}
 summary{cursor:pointer;font-weight:600}
 .qr{background:#fff;border-radius:8px;padding:10px;width:190px;height:190px;margin:10px auto}.qr svg{display:block;width:100%;height:100%}
+.feld{width:100%;font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--ink)}
+.kopf{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lk{display:flex;align-items:center;margin:12px 0 6px}.lt{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;padding:8px 0;text-align:left}.lt b{overflow-wrap:anywhere}.lt i{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--muted)}.lt i[style]{border-color:transparent}.pf{margin-left:auto;padding-right:6px;color:var(--muted)}
+.leer{color:var(--muted);font-size:13.5px;margin:0 0 8px 24px}
+.ed{border:1px solid var(--blue);margin-bottom:8px}.farben{display:flex;gap:8px;flex-wrap:wrap}.farben label{position:relative;cursor:pointer}.farben input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}.farben span{display:block;width:32px;height:32px;border-radius:50%;border:3px solid var(--card)}.farben input:checked+span{box-shadow:0 0 0 2px var(--ink)}.farben input:focus-visible+span{outline:2px solid var(--bluetx);outline-offset:3px}
+.rot{color:var(--bad);align-self:flex-start}
 .empty{border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--muted)}
 .pin{border-radius:50%;background:var(--blue);color:#fff;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45);display:grid;place-items:center;font:700 13px system-ui,"Segoe UI",sans-serif}
 .pin.s{background:#15181c}.pin.g{background:#6b7682}.pin.n{background:#d22f27}
@@ -725,7 +731,7 @@ summary{cursor:pointer;font-weight:600}
     <p class="err" id="err" role="alert" hidden></p>
     <section class="box" id="ort" hidden></section>
     <section class="box" id="fahrt" hidden></section>
-    <section><h2>Meine Ziele</h2><ul id="list"></ul><div id="sync" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"></div></section>
+    <section><div class="kopf"><h2>Meine Ziele</h2><button class="lnk" data-a="lneu">+ Neue Liste</button></div><ul id="list"></ul><div id="sync" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"></div></section>
   </div>
   <div id="map" aria-label="Karte"></div>
 </div>
@@ -739,7 +745,7 @@ summary{cursor:pointer;font-weight:600}
 <script>
 "use strict";
 var Z=[],F=[],S=null,P=null,T={bereit:false,auto:""},tokBox=false,sendet=false,meld=null,V=[],vi=-1,R=null,bereit=false,tt,st,such=0,rn=0,$=function(i){return document.getElementById(i)};
-var KV="mytesla_ziele",KS="mytesla_start",KD="mytesla_geloescht",PH="https://photon.komoot.io/";
+var KV="mytesla_ziele",KS="mytesla_start",KD="mytesla_geloescht",KL="mytesla_listen",PH="https://photon.komoot.io/";
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
 var TK="mytesla_token",A="https://api.myteslamate.com/api/1/vehicles";
 function lies(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
@@ -748,7 +754,7 @@ function warte(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function ruf(t,p,d){return fetch(A+p,{method:d?"POST":"GET",cache:"no-store",headers:d?{Authorization:"Bearer "+t,"Content-Type":"application/json"}:{Authorization:"Bearer "+t},body:d?JSON.stringify(d):undefined}).catch(function(){throw new Error(d?"Keine Antwort von MyTeslaMate. Schau zuerst im Auto nach, bevor du nochmals sendest.":"MyTeslaMate ist nicht erreichbar. Bist du online?")}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
   if(r.ok)return j.response;if(r.status===401)throw new Error("TOKEN: MyTeslaMate lehnt den Token ab. Bitte den aktuellen Token neu eingeben.");
   var x={402:"Bei MyTeslaMate fehlt das Guthaben oder der API-Plan ist nicht aktiv.",403:"Der Befehl ist nicht erlaubt. Prüfe bei MyTeslaMate «Befehlsberechtigungen verwalten».",408:"Das Auto antwortet nicht. Es schläft oder hat keinen Empfang.",429:"Das Tageslimit bei MyTeslaMate ist erreicht."}[r.status]||"MyTeslaMate meldet einen Fehler ("+r.status+").";
-  var d2=j.error_description||j.error;throw new Error(x+(d2?" ["+String(d2).slice(0,200)+"]":""))})})}
+  var d2=j.error_description||j.error;var fe=new Error(x+(d2?" ["+String(d2).slice(0,200)+"]":""));fe.code=r.status;throw fe})})}
 function autos(t){return ruf(t,"").then(function(a){return(a||[]).filter(function(x){return x.vin})})}
 function auto(d){return autos(d.token).then(function(a){var x=a.find(function(y){return y.vin===d.vin});if(!x)throw new Error("Das Auto wurde bei MyTeslaMate nicht gefunden.");return x})}
 function api(t,i){var d=lies(TK)||{};
@@ -757,11 +763,15 @@ function api(t,i){var d=lies(TK)||{};
     return autos(i.token).then(function(a){if(!a.length)throw new Error("Der Token funktioniert, aber es wurde kein Auto gefunden.");localStorage.setItem(TK,JSON.stringify({token:i.token,vin:a[0].vin,name:a[0].display_name||"Tesla"}));return{bereit:true,auto:a[0].display_name||"Tesla"}})}
   if(!d.token)return Promise.reject(new Error("TOKEN: Es ist noch kein Token hinterlegt."));
   var v="/"+encodeURIComponent(d.vin);
+  function bef(n,b){return ruf(d.token,v+"/command/"+n,b).then(function(x){if(!x||!x.result){var e=new Error("Das Auto hat das Ziel abgelehnt. "+((x&&x.reason)||""));e.code=400;throw e}})}
+  function teile(s){return bef("navigation_request",{type:"share_ext_content_raw",value:{"android.intent.extra.TEXT":s},locale:"de-CH",timestamp_ms:String(Date.now())})}
   return auto(d).then(function(x){if(x.state==="online")return;var ende=Date.now()+45000;
     function pruef(y){if(y&&y.state==="online")return;if(Date.now()>ende)throw new Error("Das Auto liess sich nicht aufwecken. Vermutlich hat es keinen Empfang. Es wurde nichts gesendet.");return warte(4000).then(function(){return auto(d)}).then(pruef)}
     return ruf(d.token,v+"/wake_up",{}).then(pruef)})
-  .then(function(){return ruf(d.token,v+"/command/navigation_request",{type:"share_ext_content_raw",value:{"android.intent.extra.TEXT":i.ziel.slice(0,400)},locale:"de-CH",timestamp_ms:String(Date.now())})})
-  .then(function(x){if(!x||!x.result)throw new Error("Das Auto hat das Ziel abgelehnt. "+((x&&x.reason)||""));return{auto:d.name}})}
+  .then(function(){if(t==="senden")return teile(i.ziel.slice(0,400)).then(function(){return{auto:d.name}});
+    var p=i.punkte.slice(0,10);function schritt(n){if(n===p.length)return{auto:d.name,weg:"A"};
+      return bef("navigation_gps_request",{lat:p[n].lat,lon:p[n].lng,order:n?3:1}).then(function(){return n<p.length-1?warte(2000):0},function(e){if(!n&&[400,403,404,405,412,422,500,501].indexOf(e.code)>=0)return teile(i.link).then(function(){return"B"});throw n?new Error("Nur "+n+" von "+p.length+" Stopps wurden gesendet. "+e.message):e}).then(function(x){return x==="B"?{auto:d.name,weg:"B"}:schritt(n+1)})}
+    return schritt(0)})}
 /* Google-Maps-Links lesen */
 function einlesen(q){var g=q.match(/https?:\/\/\S+/)[0],u;try{u=new URL(g)}catch(e){throw new Error("Dieser Link ist ungültig.")}
   if(/goo\.gl$/.test(u.hostname))throw new Error("Kurzlinks kann die iPhone-Version nicht lesen. Suche den Ort bitte nach Namen oder Adresse.");
@@ -782,18 +792,20 @@ function ghSchluessel(k){return ghRuf(k,"").then(function(r){if(r.status===404)t
 function ghLesen(){return ghRuf(lies(GK),"/contents/ziele.json").then(function(r){if(r.status===404)return{daten:null,sha:""};if(!r.ok)ghFehler(r);return r.json().then(function(j){var b=atob(j.content.replace(/\s/g,"")),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);try{return{daten:JSON.parse(new TextDecoder().decode(u)),sha:j.sha}}catch(e){throw new Error("Die Datei ziele.json bei GitHub ist beschädigt.")}})})}
 function ghSchreiben(d,sha){var u=new TextEncoder().encode(JSON.stringify(d,null,1)),b="";u.forEach(function(c){b+=String.fromCharCode(c)});var o={message:"MyTesla Abgleich",content:btoa(b)};if(sha)o.sha=sha;return ghRuf(lies(GK),"/contents/ziele.json",o).then(function(r){if(r.status===409||r.status===422)throw new Error("KONFLIKT");if(!r.ok)ghFehler(r)})}
 /* Abgleich PC <-> iPhone ueber das private GitHub-Projekt */
+var HEIM="zuhause",HAUS='<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>';
+function reihe(){return Z.filter(function(z){return z.id===HEIM}).concat(Z.filter(function(z){return z.id!==HEIM}))}
 var D={},G={an:false,box:false,t:"",f:false,laeuft:false,nochmal:false},syT;
-function kopie(z){var o={};["id","name","adresse","lat","lng","text","link","art","fund","geprueft","fehlt","t"].forEach(function(k){if(z[k]!==undefined&&z[k]!==null&&z[k]!=="")o[k]=z[k]});o.t=o.t||1;return o}
+function kopie(z){var o={};["id","name","adresse","lat","lng","text","link","art","fund","geprueft","fehlt","zl","t"].forEach(function(k){if(z[k]!==undefined&&z[k]!==null&&z[k]!=="")o[k]=z[k]});o.t=o.t||1;return o}
 function mische(a,b){var tot={},m={};[a.geloescht||{},b.geloescht||{}].forEach(function(g){Object.keys(g).forEach(function(k){if(typeof g[k]==="number")tot[k]=Math.max(tot[k]||0,g[k])})});
   (a.ziele||[]).concat(b.ziele||[]).forEach(function(z){if(!z||typeof z.id!=="string"||typeof z.name!=="string")return;z=kopie(z);var x=m[z.id];if(!x||z.t>x.t||(z.t===x.t&&JSON.stringify(z)>JSON.stringify(x)))m[z.id]=z});
-  var alt={},ers={};Object.keys(m).sort().forEach(function(k){var z=m[k];if((tot[k]||0)>=z.t){delete m[k];return}var t=txt(z);if(alt[t]){ers[k]=alt[t];tot[k]=Math.max(tot[k]||0,z.t);delete m[k]}else{alt[t]=k;delete tot[k]}});
-  var zl=Object.keys(m).map(function(k){return m[k]}).sort(function(x,y){return y.t-x.t||(x.id<y.id?-1:1)}),g={};Object.keys(tot).sort().forEach(function(k){g[k]=tot[k]});return{d:{v:1,ziele:zl,geloescht:g},ers:ers}}
+  var alt={},ers={};Object.keys(m).sort(function(x,y){return x===HEIM?-1:y===HEIM?1:x<y?-1:1}).forEach(function(k){var z=m[k];if((tot[k]||0)>=z.t){delete m[k];return}var t=txt(z);if(alt[t]){ers[k]=alt[t];tot[k]=Math.max(tot[k]||0,z.t);delete m[k]}else{alt[t]=k;delete tot[k]}});
+  var li=mischeL(a.listen||[],b.listen||[],tot),zl=Object.keys(m).map(function(k){return m[k]}).sort(function(x,y){return y.t-x.t||(x.id<y.id?-1:1)}),g={};Object.keys(tot).sort().forEach(function(k){g[k]=tot[k]});return{d:{v:1,listen:li,ziele:zl,geloescht:g},ers:ers}}
 function synZeige(){var e=$("sync"),h;if(G.box)h='<form id="synf" class="box"><b>Abgleich zwischen PC und iPhone</b><p class="mut">GitHub-Schlüssel (beginnt mit github_pat_) hier einfügen. Auf dem anderen Gerät denselben Schlüssel eingeben.</p><input id="synk" type="password" autocomplete="off" aria-label="GitHub-Schlüssel" placeholder="Schlüssel einfügen" style="width:100%;font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px"><div class="row"><button class="btn p" id="synb">Verbinden</button><button class="btn" type="button" data-a="synzu">Abbrechen</button></div></form>';
   else h=G.an?'<button class="lnk" data-a="syn">Jetzt abgleichen</button>':'<button class="lnk" data-a="synauf">Abgleich PC ↔ iPhone einrichten</button>';
   e.innerHTML=(G.t?'<p class="'+(G.f?"err":"mut")+'" role="status">'+esc(G.t)+"</p>":"")+h}
 function abgleich(v){if(!G.an||!bereit)return Promise.resolve();if(G.laeuft){G.nochmal=true;return Promise.resolve()}G.laeuft=true;v=v||0;
-  return ghLesen().then(function(r){var fern=r.daten||{v:1,ziele:[],geloescht:{}},m=mische(fern,{ziele:Z,geloescht:D}),neu=JSON.stringify(m.d.ziele)!==JSON.stringify(Z.map(kopie));
-    D=m.d.geloescht;if(neu){Z=m.d.ziele;F=F.map(function(i){return m.ers[i]||i}).filter(function(i,k,a){return a.indexOf(i)===k&&Z.some(function(z){return z.id===i})});lokal();if(!tokBox)render()}else lokal();
+  return ghLesen().then(function(r){var fern=r.daten||{v:1,ziele:[],geloescht:{}},m=mische(fern,{ziele:Z,geloescht:D,listen:L_}),neu=JSON.stringify([m.d.ziele,m.d.listen])!==JSON.stringify([Z.map(kopie),L_.map(kopieL)]);L_=m.d.listen;
+    D=m.d.geloescht;if(neu){Z=m.d.ziele;F=F.map(function(i){return m.ers[i]||i}).filter(function(i,k,a){return a.indexOf(i)===k&&Z.some(function(z){return z.id===i})});lokal();if(!tokBox&&!E&&!P)render()}else lokal();
     if(JSON.stringify(m.d)!==JSON.stringify(mische(fern,{}).d)||!r.daten)return ghSchreiben(m.d,r.sha)})
   .then(function(){G.laeuft=false;G.f=false;G.t="✓ Abgeglichen um "+new Date().toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+" · "+Z.length+(Z.length===1?" Ziel":" Ziele");synZeige();if(G.nochmal){G.nochmal=false;return abgleich()}},
     function(x){G.laeuft=false;if(x.message==="KONFLIKT"&&v<4)return warte2(400+Math.random()*600).then(function(){return abgleich(v+1)});G.nochmal=false;G.f=true;G.t=x.message==="KONFLIKT"?"Der Abgleich hat gerade nicht geklappt. Er wird später wiederholt.":x.message.replace(/^SCHLUESSEL: /,"").replace(/^Unbekannte.*/,"Bitte MyWork einmal neu starten.");if(x.message.indexOf("SCHLUESSEL: ")===0){G.an=false;G.box=true}synZeige()})}
@@ -803,7 +815,42 @@ function synVerbinden(){var k=$("synk").value.trim();if(!k)return;var b=$("synb"
 document.addEventListener("submit",function(e){if(e.target.id==="synf"){e.preventDefault();synVerbinden()}});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)abgleich()});
 setInterval(function(){if(!document.hidden&&!G.box)abgleich()},60000);
-function lokal(){return Promise.all([post(KV,{value:Z}),post(KD,{value:D})])}
+var VERSION="6";
+function neueVersion(){fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^\d+$/.test(v)||+v<=+VERSION)return;try{if(sessionStorage.getItem("mt_v")===v)return;sessionStorage.setItem("mt_v",v)}catch(e){return}location.replace("?v="+v)}).catch(function(){})}
+neueVersion();document.addEventListener("visibilitychange",function(){if(!document.hidden&&!sendet)neueVersion()});
+/* Eigene Listen (wie «Meine Maps») */
+var letzteL="",L_=[],E=null,ZU={},FARBEN=[["#3e6ae1","Blau"],["#c2332b","Rot"],["#b45309","Orange"],["#2e7d43","Grün"],["#7c3aed","Violett"],["#0e7490","Türkis"],["#be2f7a","Pink"],["#6b5b4b","Braun"]];
+function freieFarbe(){return(FARBEN.find(function(f){return!L_.some(function(l){return l.farbe===f[0]})})||FARBEN[L_.length%FARBEN.length])[0]}
+function liste_(id){return id?L_.find(function(l){return l.id===id}):null}
+function farbe(z){var l=liste_(z.zl);return l&&FARBEN.some(function(f){return f[0]===l.farbe})?l.farbe:""}
+function sortL(){return L_.slice().sort(function(a,b){return a.name.localeCompare(b.name,"de")})}
+function kopieL(l){return{id:l.id,name:String(l.name).slice(0,60),farbe:l.farbe||FARBEN[0][0],t:l.t||1}}
+function mischeL(a,b,tot){var m={};a.concat(b).forEach(function(l){if(!l||typeof l.id!=="string"||typeof l.name!=="string")return;l=kopieL(l);var x=m[l.id];if(!x||l.t>x.t||(l.t===x.t&&JSON.stringify(l)>JSON.stringify(x)))m[l.id]=l});
+  return Object.keys(m).sort().filter(function(k){if((tot[k]||0)>=m[k].t)return false;delete tot[k];return true}).map(function(k){return m[k]})}
+function wahlL(id,wert){return'<select id="'+id+'" class="feld" aria-label="Liste"><option value="">Ohne Liste</option>'+sortL().map(function(l){return'<option value="'+esc(l.id)+'"'+(l.id===wert?" selected":"")+">"+esc(l.name)+"</option>"}).join("")+'<option value="+">+ Neue Liste …</option></select>'}
+function formL(l){return'<form id="ef" class="box ed"><b>'+(l?"Liste bearbeiten":"Neue Liste")+'</b><input id="en" class="feld" maxlength="60" autocomplete="off" aria-label="Name der Liste" placeholder="z. B. Restaurants" value="'+esc(l?l.name:"")+'"><div class="farben" role="radiogroup" aria-label="Farbe">'+FARBEN.map(function(f,i){var an=l?l.farbe===f[0]:f[0]===freieFarbe();return'<label title="'+f[1]+'"><input type="radio" name="ef" value="'+f[0]+'" aria-label="'+f[1]+'"'+(an?" checked":"")+'><span style="background:'+f[0]+'"></span></label>'}).join("")+'</div><p class="err" id="ee" role="alert" hidden></p><div class="row"><button class="btn p">Speichern</button><button class="btn" type="button" data-a="ezu">Abbrechen</button></div>'+(l?'<button class="lnk rot" type="button" data-a="ldel" data-id="'+esc(l.id)+'">Liste löschen</button><p class="mut">Die Ziele bleiben erhalten.</p>':"")+"</form>"}
+function formZ(z){return'<li><form id="ef" class="box ed"><b>Ziel bearbeiten</b><input id="en" class="feld" maxlength="120" autocomplete="off" aria-label="Name des Ziels" value="'+esc(z.name)+'"><p class="mut">'+esc(txt(z))+"</p>"+wahlL("el",z.zl)+'<input id="eneu" class="feld" maxlength="60" autocomplete="off" aria-label="Name der neuen Liste" placeholder="Name der neuen Liste" hidden><p class="err" id="ee" role="alert" hidden></p><div class="row"><button class="btn p">Speichern</button><button class="btn" type="button" data-a="ezu">Abbrechen</button></div><button class="lnk rot" type="button" data-a="del" data-id="'+esc(z.id)+'">Ziel löschen</button></form></li>'}
+function zeile(z){if(E&&E.art==="ziel"&&E.id===z.id)return formZ(z);var n=F.indexOf(z.id)+1,c=farbe(z);return'<li class="z'+(n?" on":"")+'"><button class="pick" data-a="pick" data-id="'+esc(z.id)+'" aria-pressed="'+!!n+'"><span class="nr"'+(c&&!n?' style="border-color:'+c+'"':"")+">"+(n||(z.id===HEIM?HAUS:""))+'</span><span class="tx"><b>'+esc(z.name)+"</b><span>"+esc(z.adresse)+"</span>"+(z.fehlt?'<span class="err">Adresse nicht gefunden</span>':z.fund&&!z.geprueft?"<span>Gefunden: "+esc(z.fund)+"</span>":"")+"</span></button>"+(z.id===HEIM?"":'<button class="ic" data-a="zed" data-id="'+esc(z.id)+'" title="Bearbeiten" aria-label="'+esc(z.name)+' bearbeiten">✎</button>')+"</li>"}
+function listenHtml(){var h="",heim=Z.find(function(z){return z.id===HEIM});if(E&&E.art==="neu")h+="<li>"+formL(null)+"</li>";
+  if(heim)h+=zeile(heim);
+  sortL().forEach(function(l){var a=Z.filter(function(z){return z.id!==HEIM&&z.zl===l.id}),offen=!ZU[l.id];
+    if(E&&E.art==="liste"&&E.id===l.id)h+="<li>"+formL(l)+"</li>";
+    else h+='<li class="lk"><button class="lt" data-a="lzu" data-id="'+esc(l.id)+'" aria-expanded="'+offen+'"><i style="background:'+(FARBEN.some(function(f){return f[0]===l.farbe})?l.farbe:FARBEN[0][0])+'"></i><b>'+esc(l.name)+'</b><span class="mut">'+a.length+'</span><span class="pf" aria-hidden="true">'+(offen?"▾":"▸")+'</span></button><button class="ic" data-a="led" data-id="'+esc(l.id)+'" title="Liste bearbeiten" aria-label="Liste '+esc(l.name)+' bearbeiten">✎</button></li>';
+    if(offen)h+=a.length?a.map(zeile).join(""):'<li class="leer">Noch keine Ziele. Tippe bei einem Ziel auf ✎ und wähle diese Liste.</li>'});
+  var o=Z.filter(function(z){return z.id!==HEIM&&!liste_(z.zl)});if(o.length&&L_.length)h+='<li class="lk"><span class="lt"><i></i><b>Ohne Liste</b><span class="mut">'+o.length+"</span></span></li>";h+=o.map(zeile).join("");
+  return h||'<li class="empty">'+(bereit?"Noch keine Ziele. Suche oben einen Ort oder klicke auf die Karte.":"Ziele werden geladen …")+"</li>"}
+function edFehler(t){$("ee").textContent=t;$("ee").hidden=false}
+function neueListe(name,f){name=name.trim();if(!name)return{f:"Bitte einen Namen eingeben."};if(L_.some(function(l){return l.name.toLowerCase()===name.toLowerCase()}))return{f:"Diese Liste gibt es schon."};var l={id:"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:name.slice(0,60),farbe:f||freieFarbe(),t:Date.now()};L_.push(l);return{l:l}}
+function auf(art,id){E={art:art,id:id};render();if($("ef"))$("ef").scrollIntoView({block:"nearest"});if($("en")){$("en").focus();if(art!=="neu")$("en").select()}}
+function edSpeichern(){if(!E)return;var n=$("en").value.trim(),r;if(!n)return edFehler("Bitte einen Namen eingeben.");
+  if(E.art==="neu"){r=neueListe(n,(document.querySelector('[name="ef"]:checked')||{}).value);if(r.f)return edFehler(r.f)}
+  if(E.art==="liste"){var l=liste_(E.id);if(l){if(L_.some(function(x){return x!==l&&x.name.toLowerCase()===n.toLowerCase()}))return edFehler("Diese Liste gibt es schon.");l.name=n;l.farbe=(document.querySelector('[name="ef"]:checked')||{}).value||l.farbe;l.t=Date.now()}}
+  if(E.art==="ziel"){var z=Z.find(function(x){return x.id===E.id}),w=$("el").value;if(z){if(w==="+"){r=neueListe($("eneu").value);if(r.f)return edFehler(r.f);w=r.l.id}z.text=txt(z);z.name=n;if(w)z.zl=w;else delete z.zl;z.t=Date.now()}}
+  E=null;save();render()}
+document.addEventListener("submit",function(e){if(e.target.id==="ef"){e.preventDefault();edSpeichern()}});
+document.addEventListener("change",function(e){if(e.target.id==="el"){$("eneu").hidden=e.target.value!=="+";if(e.target.value==="+")$("eneu").focus()}
+  if(e.target.id==="pl"){$("pneu").hidden=e.target.value!=="+";if(e.target.value==="+")$("pneu").focus()}});
+function lokal(){return Promise.all([post(KV,{value:Z}),post(KD,{value:D}),post(KL,{value:L_})])}
 function save(){if(!bereit)return;lokal().catch(function(){fehler("Die Ziele konnten nicht gespeichert werden.")});clearTimeout(syT);syT=setTimeout(abgleich,800)}
 function voll(z){return z.name==="Punkt auf der Karte"?z.adresse:[z.name,z.adresse].filter(Boolean).join(", ")}
 function txt(z){return z.text||voll(z)}
@@ -812,6 +859,9 @@ function ziel(z){return z.fund&&!z.geprueft?z.fund:txt(z)}
 function sende(z){if(sendet)return;if(!T.bereit){tokBox=true;meld=null;render();$("tok").focus();return}
   sendet=true;meld={t:"«"+z.name+"» wird gesendet. Schläft das Auto, dauert es bis zu einer Minute …"};render();
   api("senden",{ziel:ziel(z)}).then(function(j){meld={ok:1,t:"✓ «"+z.name+"» wurde an "+j.auto+" gesendet."}}).catch(function(x){var m=x.message;if(m.indexOf("TOKEN: ")===0){T.bereit=false;tokBox=true;m=m.slice(7)}else if(m.indexOf("Unbekannt")===0)m="Bitte MyWork einmal neu starten.";meld={f:1,t:m}}).then(function(){sendet=false;render()})}
+function sendeRoute(){var a=fahrt();if(sendet)return;if(!T.bereit){tokBox=true;meld=null;render();$("tok").focus();return}
+  sendet=true;meld={t:"Route mit "+a.length+" Stopps wird gesendet …"};render();
+  api("route",{punkte:a.map(function(z){return{lat:z.lat,lng:z.lng}}),link:url(a)}).then(function(j){meld={ok:1,t:"✓ Route an "+j.auto+" gesendet (Weg "+j.weg+"). Prüfe im Auto, ob alle "+a.length+" Stopps da sind."}}).catch(function(x){var m=x.message;if(m.indexOf("TOKEN: ")===0){T.bereit=false;tokBox=true;m=m.slice(7)}else if(m.indexOf("Unbekannt")===0)m="Bitte MyWork einmal neu starten.";meld={f:1,t:m}}).then(function(){sendet=false;render()})}
 function tokenSpeichern(){var t=$("tok").value.trim();if(!t||sendet)return;sendet=true;var b=$("tokb");b.disabled=true;b.textContent="Wird geprüft …";
   api("token",{token:t}).then(function(j){T=j;tokBox=false;meld={ok:1,t:"✓ Mit "+j.auto+" verbunden. Du kannst jetzt senden."}}).catch(function(x){meld={f:1,t:x.message.replace(/^TOKEN: /,"").replace(/^Unbekannt.*/,"Bitte MyWork einmal neu starten.")}}).then(function(){sendet=false;render()})}
 function fahrt(){return F.map(function(id){return Z.find(function(z){return z.id===id})}).filter(Boolean)}
@@ -821,14 +871,16 @@ var karte=L.map("map",{zoomControl:false}).setView([47.4,8.75],9);
 L.control.zoom({position:"topright",zoomInTitle:"Vergrössern",zoomOutTitle:"Verkleinern"}).addTo(karte);
 L.control.scale({imperial:false}).addTo(karte);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Suche: Photon · Route: OSRM'}).addTo(karte);
+var frei=true;["pointerdown","wheel"].forEach(function(n){$("map").addEventListener(n,function(){frei=false},{passive:true})});
+function anfang(){var h=hat(S)?S:Z.find(function(z){return z.id===HEIM&&hat(z)});if(h)karte.setView([h.lat,h.lng],12,{animate:false});else karte.setView([47.4,8.75],9,{animate:false})}
 var ebene=L.layerGroup().addTo(karte);
-if(window.ResizeObserver)new ResizeObserver(function(){karte.invalidateSize()}).observe($("map"));
-function pin(z,t,k,fn){var g=k==="g"?18:30;var m=L.marker([z.lat,z.lng],{title:z.name,alt:z.name,icon:L.divIcon({className:"pin "+k,html:t,iconSize:[g,g]})}).addTo(ebene);if(fn)m.on("click",fn)}
+if(window.ResizeObserver)new ResizeObserver(function(){karte.invalidateSize({pan:false});if(frei)anfang()}).observe($("map"));
+function pin(z,t,k,fn,c){var g=k==="g"?18:30;var m=L.marker([z.lat,z.lng],{title:z.name,alt:z.name,icon:L.divIcon({className:"pin "+k,html:t,iconSize:[g,g]})}).addTo(ebene);if(c&&m.getElement())m.getElement().style.background=c;if(fn)m.on("click",fn)}
 function zeichne(){ebene.clearLayers();
   if(R)L.polyline(R.linie,{color:"#fff",weight:9,opacity:.9}).addTo(ebene),L.polyline(R.linie,{color:"#3e6ae1",weight:5}).addTo(ebene);
-  Z.forEach(function(z){if(!hat(z))return;var n=F.indexOf(z.id)+1;pin(z,n||"",n?"":"g",function(){wahl(z.id)})});
+  Z.forEach(function(z){if(!hat(z))return;var n=F.indexOf(z.id)+1;pin(z,n||(z.id===HEIM?HAUS:""),n||z.id===HEIM?"":"g",function(){wahl(z.id)},farbe(z))});
   if(hat(S))pin(S,"S","s");if(hat(P))pin(P,"","n")}
-function passe(){var a=fahrt().filter(hat).map(function(z){return[z.lat,z.lng]});if(hat(S)&&a.length)a.push([S.lat,S.lng]);if(a.length>1)karte.fitBounds(a,{padding:[40,40]});else if(a.length)karte.setView(a[0],15)}
+function passe(){frei=false;var a=fahrt().filter(hat).map(function(z){return[z.lat,z.lng]});if(hat(S)&&a.length)a.push([S.lat,S.lng]);if(a.length>1)karte.fitBounds(a,{padding:[40,40]});else if(a.length)karte.setView(a[0],15)}
 
 /* Suche */
 function ausFoto(f){var p=f.properties,c=f.geometry.coordinates,str=[p.street,p.housenumber].filter(Boolean).join(" "),o=[p.postcode,p.city||p.county].filter(Boolean).join(" "),name=p.name||str||o;
@@ -841,7 +893,7 @@ function vorschlaege(q){var n=++such;liste("<p>Suche …</p>");
   finde(q,6).then(function(a){if(n!==such)return;V=a;vi=-1;var nr=/(^|\s)\d{1,3}[a-z]?(\s|,|$)/i.test(q);
     liste(a.length?a.map(function(z,i){return'<button type="button" data-a="v" data-i="'+i+'"><b>'+esc(z.name)+"</b><span>"+esc(z.adresse)+(nr&&z.art==="street"?" · nur Strasse, Hausnummer nicht gefunden":"")+"</span></button>"}).join(""):"<p>Nichts gefunden. Prüfe die Schreibweise oder füge den Google-Maps-Link ein.</p>")})
   .catch(function(){if(n===such)liste("<p>Die Suche ist gerade nicht erreichbar.</p>")})}
-function zeige(z){P=z;such++;zu();$("in").value="";fehler("");render();karte.setView([z.lat,z.lng],16)}
+function zeige(z){frei=false;P=z;such++;zu();$("in").value="";fehler("");render();karte.setView([z.lat,z.lng],16)}
 $("in").oninput=function(){clearTimeout(st);such++;var q=this.value.trim();fehler("");if(q.length<3||/https?:\/\//.test(q))return zu();st=setTimeout(function(){vorschlaege(q)},350)};
 $("in").onkeydown=function(e){
   if(e.key==="Escape"){e.stopPropagation();return zu()}
@@ -856,7 +908,7 @@ karte.on("click",function(e){var n=++such;zu();fetch(PH+"reverse?lang=de&lat="+e
 
 /* Ziele und Fahrt */
 function merke(z){z.text=voll(z);var d=Z.find(function(x){return txt(x)===z.text});if(d){if(!hat(d)&&hat(z)){d.lat=z.lat;d.lng=z.lng;d.geprueft=true;d.fehlt=false;d.t=Date.now()}return d.id}z.id="z"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);z.t=Date.now();Z.unshift(z);return z.id}
-function wahl(id){meld=null;var k=F.indexOf(id);if(k>=0)F.splice(k,1);else if(F.length>=10)return toast("Höchstens 10 Ziele pro Route.");else F.push(id);nach()}
+function wahl(id){meld=null;E=null;var k=F.indexOf(id);if(k>=0)F.splice(k,1);else if(F.length>=10)return toast("Höchstens 10 Ziele pro Route.");else F.push(id);nach()}
 function nach(){R=null;render();passe();
   var offen=fahrt().filter(function(z){return!hat(z)});
   Promise.all(offen.map(function(z){return finde(txt(z),1).then(function(a){if(a[0]){z.lat=a[0].lat;z.lng=a[0].lng;z.fund=voll(a[0]);z.fehlt=false}else z.fehlt=true;z.t=Date.now()})})).catch(function(){fehler("Die Suche ist gerade nicht erreichbar.")}).then(function(){if(offen.length){save();render();passe()}route()})}
@@ -867,39 +919,46 @@ function url(a){if(a.length===1)return a[0].link||"https://www.google.com/maps/s
   return"https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+encodeURIComponent(txt(a[a.length-1]))+"&waypoints="+encodeURIComponent(a.slice(0,-1).map(txt).join("|"))}
 function dauer(m){return m<60?m+" min":Math.floor(m/60)+" h "+(m%60)+" min"}
 function render(){
-  $("ort").hidden=!P;if(P)$("ort").innerHTML='<div class="tx"><b>'+esc(P.name)+"</b><span>"+esc(P.adresse)+'</span></div><div class="row"><button class="btn p" data-a="sp">Als Ziel speichern</button><button class="btn" data-a="start">Als Start</button></div><button class="lnk" data-a="pzu" style="align-self:flex-start">Schliessen</button>';
-  $("list").innerHTML=Z.length?Z.map(function(z){var n=F.indexOf(z.id)+1;return'<li class="z'+(n?" on":"")+'"><button class="pick" data-a="pick" data-id="'+esc(z.id)+'" aria-pressed="'+!!n+'"><span class="nr">'+(n||"")+'</span><span class="tx"><b>'+esc(z.name)+"</b><span>"+esc(z.adresse)+"</span>"+(z.fehlt?'<span class="err">Adresse nicht gefunden</span>':z.fund&&!z.geprueft?"<span>Gefunden: "+esc(z.fund)+"</span>":"")+'</span></button><button class="ic" data-a="del" data-id="'+esc(z.id)+'" title="Löschen" aria-label="'+esc(z.name)+' löschen">✕</button></li>'}).join(""):'<li class="empty">'+(bereit?"Noch keine Ziele. Suche oben einen Ort oder klicke auf die Karte.":"Ziele werden geladen …")+"</li>";
+  $("ort").hidden=!P;if(P)$("ort").innerHTML='<div class="tx"><b>'+esc(P.name)+"</b><span>"+esc(P.adresse)+'</span></div>'+wahlL("pl",letzteL)+'<input id="pneu" class="feld" maxlength="60" autocomplete="off" aria-label="Name der neuen Liste" placeholder="Name der neuen Liste" hidden><div class="row"><button class="btn p" data-a="sp">Als Ziel speichern</button><button class="btn" data-a="start">Als Start</button></div><button class="lnk" data-a="pzu" style="align-self:flex-start">Schliessen</button>';
+  $("list").innerHTML=listenHtml();
   var a=fahrt();$("fahrt").hidden=!a.length;if(a.length){var h="<h2>Fahrt</h2>";
     h+='<p class="mut">Start: '+(S?esc(voll(S)):"noch keiner")+' · <button class="lnk" data-a="gps">Mein Standort</button></p>';
     if(R&&R.fehler)h+='<p class="err">Die Route konnte nicht berechnet werden.</p>';else if(R)h+='<p><span class="zeit">'+dauer(R.min)+'</span> · '+R.km.toFixed(R.km<10?1:0)+' km <span class="mut">ohne Verkehr und Ladestopps</span></p>';
     if(a.length>1)h+="<ol>"+a.map(function(z,i){return"<li><b>"+(i+1)+"</b><span>"+esc(z.name)+'</span><button class="ic" data-a="up" data-i="'+i+'" aria-label="'+esc(z.name)+' nach oben"'+(i?"":" disabled")+'>↑</button><button class="ic" data-a="up" data-i="'+(i+1)+'" aria-label="'+esc(z.name)+' nach unten"'+(i<a.length-1?"":" disabled")+'>↓</button><button class="lnk" data-a="send" data-i="'+i+'"'+(sendet?" disabled":"")+">Senden</button></li>"}).join("")+"</ol>";else h+="<b>"+esc(a[0].name)+"</b>";
     if(tokBox)h+='<form id="tokf" class="box" style="background:var(--bg)"><b>Einmalig: Token hinterlegen</b><p class="mut">Auf <a href="https://app.myteslamate.com/fleet" target="_blank" rel="noopener" style="color:var(--bluetx)">app.myteslamate.com/fleet</a> anmelden, den Token kopieren und hier einfügen. Nicht erneuern, sonst verliert der PC den Zugang. Er bleibt nur auf diesem iPhone.</p><input id="tok" type="password" autocomplete="off" aria-label="MyTeslaMate-Token" placeholder="Token einfügen" style="width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px"><div class="row"><button class="btn p" id="tokb">Speichern</button><button class="btn" type="button" data-a="tokzu">Abbrechen</button></div></form>';
     else if(a.length===1)h+='<button class="btn p" data-a="send" data-i="0"'+(sendet?" disabled":"")+">"+(sendet?"Wird gesendet …":"An Tesla senden")+"</button>";
-    else h+='<p class="mut">Ans Auto geht ein Ziel nach dem anderen. Ein neues Ziel kann das laufende ersetzen.</p>';
+    else h+='<button class="btn p" data-a="route"'+(sendet||!a.every(hat)?" disabled":"")+">"+(sendet?"Wird gesendet …":"Ganze Route senden")+'</button><p class="mut">Den Weg zwischen den Stopps berechnet das Auto. Eine laufende Navigation wird ersetzt.</p>';
     if(meld)h+='<p role="status"'+(meld.f?' class="err"':meld.ok?' style="color:#8fe0a8"':"")+">"+esc(meld.t)+"</p>";
     h+='<button class="btn" data-a="maps">In Google Maps öffnen</button>';
     $("fahrt").innerHTML=h}
   zeichne()}
 document.addEventListener("click",function(e){var b=e.target.closest("[data-a]");if(!e.target.closest(".search"))zu();if(!b)return;var a=b.dataset.a,id=b.dataset.id,i=Z.findIndex(function(z){return z.id===id});
   if(a==="v")zeige(V[+b.dataset.i]);
-  if(a==="sp"){F=[merke(P)];P=null;save();nach()}
+  if(a==="sp"){var w=$("pl").value,q;if(w==="+"){q=neueListe($("pneu").value);if(q.f)return fehler(q.f);w=q.l.id}fehler("");F=[merke(P)];q=Z.find(function(z){return z.id===F[0]});if(q&&q.id!==HEIM&&w&&q.zl!==w){q.zl=w;q.t=Date.now()}letzteL=w;if(w)delete ZU[w];P=null;save();nach()}
+  if(a==="lneu")auf("neu");
+  if(a==="led")auf("liste",id);
+  if(a==="zed")auf("ziel",id);
+  if(a==="ezu"){E=null;render()}
+  if(a==="lzu"){if(ZU[id])delete ZU[id];else ZU[id]=1;try{localStorage.setItem("mytesla_zu",JSON.stringify(ZU))}catch(x){}render()}
+  if(a==="ldel"){var lw=liste_(id);E=null;if(lw){L_=L_.filter(function(l){return l!==lw});D[id]=Date.now();save();toast("Liste «"+lw.name+"» gelöscht","Rückgängig",function(){lw.t=Date.now()+1;delete D[id];L_.push(lw);save();render()})}render()}
   if(a==="start"){S={name:P.name,adresse:P.adresse,lat:P.lat,lng:P.lng};P=null;post(KS,{value:S}).catch(function(){fehler("Der Start konnte nicht gespeichert werden.")});nach();toast("Start gespeichert")}
   if(a==="gps"){if(!navigator.geolocation)return fehler("Der Standort ist nicht verfügbar.");toast("Standort wird gesucht …");navigator.geolocation.getCurrentPosition(function(p){S={name:"Mein Standort",adresse:"",lat:p.coords.latitude,lng:p.coords.longitude};post(KS,{value:S});nach()},function(){fehler("Der Standort wurde nicht freigegeben. Erlaube ihn in den iPhone-Einstellungen unter Datenschutz → Ortungsdienste.")},{timeout:15000})}
   if(a==="pzu"){P=null;render()}
   if(a==="pick")wahl(id);
-  if(a==="del"){var weg=Z.splice(i,1)[0];D[id]=Date.now();F=F.filter(function(x){return x!==id});save();nach();toast("«"+weg.name+"» gelöscht","Rückgängig",function(){weg.t=Date.now()+1;delete D[id];Z.splice(i,0,weg);save();render()})}
+  if(a==="del"&&id!==HEIM&&i>=0){E=null;var weg=Z.splice(i,1)[0];D[id]=Date.now();F=F.filter(function(x){return x!==id});save();nach();toast("«"+weg.name+"» gelöscht","Rückgängig",function(){weg.t=Date.now()+1;delete D[id];Z.splice(i,0,weg);save();render()})}
   if(a==="up"){var n=+b.dataset.i,x=F[n];F[n]=F[n-1];F[n-1]=x;nach()}
   if(a==="maps")window.open(url(fahrt()),"_blank","noopener");
   if(a==="send")sende(fahrt()[+b.dataset.i]);
   if(a==="synauf"){G.box=true;G.t="";synZeige();$("synk").focus()}
   if(a==="synzu"){G.box=false;G.t="";synZeige()}
   if(a==="syn"){G.f=false;G.t="Wird abgeglichen …";synZeige();warte2(400).then(function(){return abgleich()})}
+  if(a==="route")sendeRoute();
   if(a==="tokzu"){tokBox=false;meld=null;render()}
 });
 document.addEventListener("submit",function(e){if(e.target.id==="tokf"){e.preventDefault();tokenSpeichern()}});
 render();
 api("status").then(function(j){T=j}).catch(function(){});
-Z=lies(KV);if(!Array.isArray(Z))Z=[];S=lies(KS);if(!hat(S))S=null;D=lies(KD)||{};bereit=true;render();synStart();if(S)karte.setView([S.lat,S.lng],12);
+Z=lies(KV);if(!Array.isArray(Z))Z=[];S=lies(KS);if(!hat(S))S=null;D=lies(KD)||{};L_=lies(KL);if(!Array.isArray(L_))L_=[];try{ZU=JSON.parse(localStorage.getItem("mytesla_zu"))||{}}catch(x){}bereit=true;render();synStart();anfang();
 </script>
 </body>
 </html>
