@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src data:; connect-src 'self' https://api.myteslamate.com https://photon.komoot.io https://router.project-osrm.org https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src data:; connect-src 'self' https://api.myteslamate.com https://photon.komoot.io https://router.project-osrm.org https://api.github.com https://supercharge.info; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyTesla"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f6f4"><meta name="robots" content="noindex">
@@ -762,6 +762,9 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh}.app{flex:1;h
 dialog.fr{border:0;border-radius:18px;padding:22px;width:min(400px,calc(100vw - 32px));color:var(--ink);box-shadow:0 18px 50px rgba(10,25,20,.35)}dialog.fr::backdrop{background:rgba(15,25,21,.5)}.fr h2{font-size:20px;font-weight:700;margin:0 0 8px}.fr p{margin:0 0 18px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.sw:after{transition:none}}
 @media(max-width:760px){.stg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mapw{position:relative}#scb{position:absolute;left:12px;top:12px;z-index:5;display:flex;align-items:center;gap:7px;border-radius:99px;box-shadow:0 2px 8px rgba(20,40,32,.22);max-width:calc(100% - 76px)}#scb svg{color:#c2332b;flex:none}#scb[aria-pressed=true]{background:#c2332b;border-color:#c2332b;color:#fff}#scb[aria-pressed=true] svg{color:#fff}
+.pin.sc{border-radius:9px;background:#c2332b}.scd{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;list-style:none}.scd b{font-weight:700}a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;text-align:center}
+@media(max-width:760px){.scr .btn.p{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -773,7 +776,7 @@ dialog.fr{border:0;border-radius:18px;padding:22px;width:min(400px,calc(100vw - 
     <p class="err" id="err" role="alert" hidden></p>
     <div id="liste"><div id="list"></div><div id="sync" style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"></div></div>
   </div>
-  <div class="mapw"><div id="map" aria-label="Karte"></div></div>
+  <div class="mapw"><div id="map" aria-label="Karte"></div><button class="btn" id="scb" data-a="sc" aria-pressed="false"></button></div>
   <div id="dock" hidden><section id="ort" hidden></section><section id="fahrt" hidden></section></div>
 </div>
 <dialog class="fr" id="frage" aria-labelledby="frt" aria-describedby="frx"><h2 id="frt"></h2><p id="frx"></p><div class="row"><button class="btn" id="frn" autofocus>Abbrechen</button><button class="btn p" id="frj"></button></div></dialog>
@@ -865,7 +868,7 @@ function synVerbinden(){var k=$("synk").value.trim();if(!k)return;var b=$("synb"
 document.addEventListener("submit",function(e){if(e.target.id==="synf"){e.preventDefault();synVerbinden()}});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)abgleich()});
 setInterval(function(){if(!document.hidden&&!G.box)abgleich()},60000);
-var VERSION="10";
+var VERSION="11";
 function neueVersion(){fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^\d+$/.test(v)||+v<=+VERSION)return;try{if(sessionStorage.getItem("mt_v")===v)return;sessionStorage.setItem("mt_v",v)}catch(e){return}location.replace("?v="+v)}).catch(function(){})}
 neueVersion();document.addEventListener("visibilitychange",function(){if(!document.hidden&&!sendet)neueVersion()});
 /* Eigene Listen (wie «Meine Maps») */
@@ -928,7 +931,7 @@ function fahrt(){return F.map(function(id){return Z.find(function(z){return z.id
 var karte=L.map("map",{zoomControl:false}).setView([47.4,8.75],9);
 L.control.zoom({position:"topright",zoomInTitle:"Vergrössern",zoomOutTitle:"Verkleinern"}).addTo(karte);
 L.control.scale({imperial:false}).addTo(karte);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Suche: Photon · Route: OSRM'}).addTo(karte);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Photon · OSRM · <a href="https://supercharge.info" target="_blank" rel="noopener">supercharge.info</a>'}).addTo(karte);
 var frei=true;["pointerdown","wheel"].forEach(function(n){$("map").addEventListener(n,function(){frei=false},{passive:true})});
 function anfang(){var h=hat(S)?S:Z.find(function(z){return z.id===HEIM&&hat(z)});if(h)karte.setView([h.lat,h.lng],12,{animate:false});else karte.setView([47.4,8.75],9,{animate:false})}
 var ebene=L.layerGroup().addTo(karte);
@@ -937,9 +940,32 @@ function pin(z,t,k,fn,c){var g=k==="an"?38:k==="g"?28:30;var m=L.marker([z.lat,z
 function zeichne(){ebene.clearLayers();
   if(R)L.polyline(R.linie,{color:"#fff",weight:9,opacity:.9}).addTo(ebene),L.polyline(R.linie,{color:"#0f6b5c",weight:5}).addTo(ebene);
   Z.forEach(function(z){if(!hat(z))return;var n=F.indexOf(z.id)+1,h=z.id===HEIM;if(!n&&!h&&FL&&(FL==="-"?liste_(z.zl):z.zl!==FL))return;pin(z,n&&F.length>1?n:h?HAUS:symbol(ikon(liste_(z.zl)),n?20:15),n?"an":"g",function(){wahl(z.id)},h?"#0f6b5c":farbe(z))});
-  var so=standort();if(so)pin(so,symbol("M4 16v-3l2-5a2 2 0 0 1 2-1.500h8a2 2 0 0 1 2 1.500l2 5v3zM4 13h16M7 16v2M17 16v2",18),"s");if(hat(S))pin(S,"S","s");if(hat(P))pin(P,"","n")}
+  var so=standort();if(so)pin(so,symbol("M4 16v-3l2-5a2 2 0 0 1 2-1.500h8a2 2 0 0 1 2 1.500l2 5v3zM4 13h16M7 16v2M17 16v2",18),"s");if(hat(S))pin(S,"S","s");if(hat(P))pin(P,P.sc?symbol(ICO.blitz,16):"",P.sc?"sc an":"n");scZeige()}
 function rand(){var d=$("dock").hidden?0:$("dock").offsetHeight;return{paddingTopLeft:[40,40],paddingBottomRight:[40,40+d],maxZoom:15}}
 function passe(){frei=false;if(!sicht())return;if(R&&R.linie.length)return karte.fitBounds(R.linie,rand());var a=fahrt().filter(hat).map(function(z){return[z.lat,z.lng]}),s=startP();if(s&&a.length)a.push([s.lat,s.lng]);if(a.length>1)karte.fitBounds(a,rand());else if(a.length)karte.setView(a[0],15)}
+
+
+/* Tesla Supercharger (Daten: supercharge.info, alle 14 Tage neu geladen) */
+var SC=null,SCA=false,SCW=false,SCR=null,SCN=[],SCL=L.layerGroup().addTo(karte),SCC=L.canvas({tolerance:8,padding:.2}),SCK="mytesla_supercharger";
+var LAND={Switzerland:"",Germany:"Deutschland",Austria:"Österreich",France:"Frankreich",Italy:"Italien",Spain:"Spanien",Netherlands:"Niederlande",Belgium:"Belgien",Croatia:"Kroatien",Slovenia:"Slowenien",Luxembourg:"Luxemburg",Denmark:"Dänemark",Poland:"Polen",Hungary:"Ungarn"};
+function scKurz(a){return a.filter(function(x){var g=x.gps||{};return(x.status==="OPEN"||x.status==="EXPANDING")&&g.latitude>34&&g.latitude<72&&g.longitude>-25&&g.longitude<45}).map(function(x){var d=x.address||{},l=LAND[d.country];if(l===undefined)l=d.country||"";
+  return[String(x.name||d.city||"").replace(/,[^,]*$/,""),+x.gps.latitude.toFixed(5),+x.gps.longitude.toFixed(5),x.stallCount||0,x.powerKilowatt||0,[d.street,[d.zip,d.city].filter(Boolean).join(" "),l].filter(Boolean).join(", "),/^[\w-]+$/.test(x.locationId||"")?x.locationId:""]})}
+function scCache(){return Promise.resolve(lies(SCK))}
+function scLaden(){if(SC)return Promise.resolve();return scCache().catch(function(){return null}).then(function(c){var gut=c&&Array.isArray(c.d)&&c.d.length>100;if(gut)SC=c.d;if(gut&&Date.now()-c.t<1209600000)return;
+  var neu=fetch("https://supercharge.info/service/supercharge/allSites",{credentials:"omit",referrerPolicy:"no-referrer"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(a){var k=scKurz(a);if(k.length<100)throw 0;SC=k;SCR=null;Promise.resolve().then(function(){return post(SCK,{value:{t:Date.now(),d:k}})}).catch(function(){});scZeige()});
+  return gut?void neu.catch(function(){}):neu})}
+function scNah(l,km_){if(!l.length)return[];var kx=111.32*Math.cos(l[0][0]*Math.PI/180),ky=110.57,p=l.map(function(q){return[q[1]*kx,q[0]*ky]}),x0=1/0,x1=-1/0,y0=1/0,y1=-1/0;p.forEach(function(q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+  return SC.filter(function(s){var x=s[2]*kx,y=s[1]*ky;if(x<x0-km_||x>x1+km_||y<y0-km_||y>y1+km_)return false;for(var i=0;i<p.length;i++){var a=p[i],b=p[i+1]||a,dx=b[0]-a[0],dy=b[1]-a[1],n=dx*dx+dy*dy,t=n?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/n)):0,ex=a[0]+t*dx-x,ey=a[1]+t*dy-y;if(ex*ex+ey*ey<=km_*km_)return true}return false})}
+function scKnopf(){var weg=R&&R.linie.length,b=$("scb");b.setAttribute("aria-pressed",SCA);b.disabled=SCW;b.innerHTML=symbol(ICO.blitz,18)+(SCW?"Wird geladen …":SCA&&SC&&weg?(SCN.length||"Keine")+" an der Strecke":"Supercharger")}
+function scZeige(){SCL.clearLayers();if(!SCA||!SC){scKnopf();return}var weg=R&&R.linie.length;if(weg){if(SCR!==R){SCR=R;SCN=scNah(R.linie,5)}}else SCR=null;scKnopf();if(!sicht())return;
+  var g=karte.getBounds().pad(.15),a=(weg?SCN:SC).filter(function(s){return g.contains([s[1],s[2]])}),klein=a.length>120;
+  a.forEach(function(s){var m=klein?L.circleMarker([s[1],s[2]],{renderer:SCC,radius:5,color:"#fff",weight:1,fillColor:"#c2332b",fillOpacity:1,bubblingMouseEvents:false}):L.marker([s[1],s[2]],{title:"Supercharger "+s[0]+", "+s[3]+" Ladeplätze",alt:"Supercharger "+s[0],icon:L.divIcon({className:"pin sc",html:symbol(ICO.blitz,16),iconSize:[28,28]})});m.on("click",function(){scWahl(s)}).addTo(SCL)})}
+function scWahl(s){such++;zu();fehler("");meld=null;tokBox=false;frei=false;P={name:"Tesla Supercharger "+s[0],adresse:s[5],lat:s[1],lng:s[2],geprueft:true,sc:s};render();var d=$("dock").offsetHeight;karte.panInside([s[1],s[2]],{paddingTopLeft:[50,70],paddingBottomRight:[50,d+60]})}
+function scUm(){if(SCW)return;SCA=!SCA;try{localStorage.setItem("mytesla_sc",SCA?"1":"")}catch(e){}if(!SCA){if(P&&P.sc){P=null;render()}return scZeige()}scAn()}
+function scAn(){SCW=!SC;scKnopf();scLaden().then(function(){SCW=false;scZeige()},function(){SCW=false;SCA=false;scZeige();fehler("Die Supercharger konnten nicht geladen werden. Bist du online?")})}
+function scZiel(){var z={name:P.name,adresse:P.adresse,lat:P.lat,lng:P.lng,link:"",geprueft:true},id=merke(z);P=null;meld=null;if(F.indexOf(id)<0){if(F.length>=10)toast("Höchstens 10 Ziele pro Route.");else if(F.length)F.splice(F.length-1,0,id);else F=[id]}save();nach()}
+function scKarte(){var s=P.sc;return'<div class="f1"><div class="tx"><h2>'+esc(P.name)+"</h2><span>"+esc(P.adresse)+'</span></div><button class="lnk" data-a="pzu">Schliessen</button></div><ul class="scd"><li><b>'+(s[3]||"?")+"</b> Ladeplätze</li>"+(s[4]?"<li>bis <b>"+s[4]+" kW</b></li>":"")+"</ul>"+(tokBox?tokHtml():'<div class="row scr"><button class="btn p" data-a="scsend"'+(sendet?" disabled":"")+">"+(sendet?"Wird gesendet …":"An Tesla senden")+"</button>"+(s[6]?'<a class="btn" href="https://www.tesla.com/de_CH/findus/location/supercharger/'+encodeURIComponent(s[6])+'" target="_blank" rel="noopener noreferrer">Preis bei Tesla ansehen</a>':"")+'<button class="btn" data-a="scziel">'+(F.length?"Als Stopp einfügen":"Als Ziel speichern")+"</button></div>")+(meld?'<p role="status" class="'+(meld.f?"err":meld.ok?"ok":"mut")+'">'+esc(meld.t)+"</p>":"")}
+karte.on("moveend",function(){if(SCA)scZeige()});
 
 /* Suche */
 function ausFoto(f){var p=f.properties,c=f.geometry.coordinates,str=[p.street,p.housenumber].filter(Boolean).join(" "),o=[p.postcode,p.city||p.county].filter(Boolean).join(" "),name=p.name||str||o;
@@ -1044,7 +1070,7 @@ function startP(){if(hat(S))return S;var h=Z.find(function(z){return z.id===HEIM
 function sicht(){return $("map").clientWidth>0}
 function kartenAnsicht(an){document.body.classList.toggle("kv",an);$("kvb").innerHTML=symbol(an?ICO.liste:ICO.karte,18)+(an?"Liste":"Karte");if(an&&sicht()){karte.invalidateSize({pan:false});if(P)karte.setView([P.lat,P.lng],16,{animate:false});else if(fahrt().length)passe();else if(frei)anfang()}}
 function render(){
-  $("ort").hidden=!P;if(P)$("ort").innerHTML='<div class="f1"><div class="tx"><h2>'+esc(P.name)+"</h2><span>"+esc(P.adresse)+'</span></div><button class="lnk" data-a="pzu">Schliessen</button></div>'+wahlL("pl",letzteL||(liste_(FL)?FL:""))+'<input id="pneu" class="feld" maxlength="60" autocomplete="off" aria-label="Name der neuen Liste" placeholder="Name der neuen Liste" hidden><div class="row"><button class="btn p" data-a="sp">Als Ziel speichern</button><button class="btn" data-a="start">Als Start</button></div>';
+  var tv=P&&P.sc&&$("tok")?$("tok").value:"",tf=document.activeElement&&document.activeElement.id==="tok";$("ort").hidden=!P;if(!P)$("ort").innerHTML="";if(P&&P.sc){$("fahrt").innerHTML="";$("ort").innerHTML=scKarte();if($("tok")){$("tok").value=tv;if(tf)$("tok").focus()}}else if(P)$("ort").innerHTML='<div class="f1"><div class="tx"><h2>'+esc(P.name)+"</h2><span>"+esc(P.adresse)+'</span></div><button class="lnk" data-a="pzu">Schliessen</button></div>'+wahlL("pl",letzteL||(liste_(FL)?FL:""))+'<input id="pneu" class="feld" maxlength="60" autocomplete="off" aria-label="Name der neuen Liste" placeholder="Name der neuen Liste" hidden><div class="row"><button class="btn p" data-a="sp">Als Ziel speichern</button><button class="btn" data-a="start">Als Start</button></div>';
   $("list").innerHTML=listenHtml();
   var a=fahrt(),st=startP();if(!a.length){STP=MEHR=false}$("fahrt").hidden=!a.length||!!P;$("dock").hidden=!a.length&&!P;
   if(a.length){var z=a[a.length-1],h='<div class="f1"><div class="tx"><h2>'+(a.length>1?"Route mit "+a.length+" Zielen":esc(z.id===HEIM?"Nach Hause":z.name))+"</h2>"+(R&&!R.fehler?'<span class="zeit">'+dauer(R.min)+"</span><span> · "+R.km.toFixed(R.km<10?1:0)+" km"+(st?" ab "+esc(st.name):"")+"</span>":"<span>"+(R?"Route nicht verfügbar":a.length===1?esc(z.adresse):"")+"</span>")+"</div>";
@@ -1055,7 +1081,7 @@ function render(){
     if(tokBox)h+=tokHtml();
     if(meld)h+='<p role="status" class="'+(meld.f?"err":meld.ok?"ok":"mut")+'">'+esc(meld.t)+"</p>";
     if(MEHR&&!tokBox)h+='<div class="mehr"><button class="lnk" data-a="maps">In Google Maps öffnen</button><button class="lnk" data-a="gps">Ab meinem Standort</button>'+(hat(S)?'<button class="lnk" data-a="startheim">Ab Zuhause starten</button>':"")+'<button class="lnk" data-a="leer">Auswahl aufheben</button><p class="mut" style="flex-basis:100%">Fahrzeit ohne Verkehr und Ladestopps. Den genauen Weg berechnet das Auto, eine laufende Navigation wird ersetzt.</p></div>';
-    var alt=$("tok"),av=alt?alt.value:"",af=alt&&document.activeElement===alt;if(VIEW==="dash")h="";$("fahrt").innerHTML=h;if($("tok")&&av){$("tok").value=av}if($("tok")&&af)$("tok").focus()}
+    var alt=$("tok"),av=alt?alt.value:"",af=alt&&document.activeElement===alt;if(VIEW==="dash"||P&&P.sc)h="";$("fahrt").innerHTML=h;if($("tok")&&av){$("tok").value=av}if($("tok")&&af)$("tok").focus()}
   $("dock").parentNode.style.setProperty("--dock",($("dock").hidden?0:$("dock").offsetHeight)+"px");
   document.documentElement.style.setProperty("--dock",($("dock").hidden?0:$("dock").offsetHeight)+"px");
   zeichne()}
@@ -1063,6 +1089,9 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-a]")
   if(a==="v")zeige(V[+b.dataset.i]);
   if(a==="sp"){var w=$("pl").value,q;if(w==="+"){q=neueListe($("pneu").value);if(q.f)return fehler(q.f);w=q.l.id}fehler("");F=[merke(P)];q=Z.find(function(z){return z.id===F[0]});if(q&&q.id!==HEIM&&w&&q.zl!==w){q.zl=w;q.t=Date.now()}letzteL=w;if(FL&&w!==FL)FL="";P=null;save();nach()}
   if(a==="view")ansicht(id);
+  if(a==="sc")scUm();
+  if(a==="scsend"&&P)sende(P);
+  if(a==="scziel"&&P)scZiel();
   if(a==="st")stKlick(id);
   if(a==="aktuell"){SE="";autoLaden()}
   if(a==="wecken")autoLaden(true);
@@ -1082,7 +1111,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-a]")
   if(a==="ldel"){var lw=liste_(id);E=null;if(lw){L_=L_.filter(function(l){return l!==lw});D[id]=Date.now();save();toast("Liste «"+lw.name+"» gelöscht","Rückgängig",function(){lw.t=Date.now()+1;delete D[id];L_.push(lw);save();render()})}render()}
   if(a==="start"){S={name:P.name,adresse:P.adresse,lat:P.lat,lng:P.lng};P=null;post(KS,{value:S}).catch(function(){fehler("Der Start konnte nicht gespeichert werden.")});nach();toast("Start gespeichert")}
   if(a==="gps"){if(!navigator.geolocation)return fehler("Der Standort ist nicht verfügbar.");toast("Standort wird gesucht …");navigator.geolocation.getCurrentPosition(function(p){S={name:"Mein Standort",adresse:"",lat:p.coords.latitude,lng:p.coords.longitude};post(KS,{value:S});nach()},function(){fehler("Der Standort wurde nicht freigegeben. Erlaube ihn in den iPhone-Einstellungen unter Datenschutz → Ortungsdienste.")},{timeout:15000})}
-  if(a==="pzu"){P=null;render()}
+  if(a==="pzu"){if(P&&P.sc){meld=null;tokBox=false}P=null;render()}
   if(a==="pick")wahl(id);
   if(a==="del"&&id!==HEIM&&i>=0){E=null;var weg=Z.splice(i,1)[0];D[id]=Date.now();F=F.filter(function(x){return x!==id});save();nach();toast("«"+weg.name+"» gelöscht","Rückgängig",function(){weg.t=Date.now()+1;delete D[id];Z.splice(i,0,weg);save();render()})}
   if(a==="up"){var n=+b.dataset.i,x=F[n];F[n]=F[n-1];F[n-1]=x;nach()}
@@ -1095,7 +1124,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-a]")
   if(a==="tokzu"){tokBox=false;meld=null;if(VIEW==="dash")ansicht("nav");else render()}
 });
 document.addEventListener("submit",function(e){if(e.target.id==="tokf"){e.preventDefault();tokenSpeichern()}});
-render();kartenAnsicht(false);
+render();kartenAnsicht(false);try{SCA=localStorage.getItem("mytesla_sc")==="1"}catch(x){}if(SCA)scAn();
 A_=lies(KA);var sv="nav";try{sv=localStorage.getItem("mytesla_view")||"nav"}catch(x){}
 $("mn").innerHTML=symbol(ICO.karte,18)+"Navigation";$("md").innerHTML=symbol("M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z",18)+"Dashboard";ansicht(sv);
 api("status").then(function(j){T=j}).catch(function(){}).then(function(){TG=true;if(VIEW==="dash")ansicht("dash")});
