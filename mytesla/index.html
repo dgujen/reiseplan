@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src https://api.myteslamate.com https://photon.komoot.io https://router.project-osrm.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src https://api.myteslamate.com https://photon.komoot.io https://router.project-osrm.org https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyTesla"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#15181c"><meta name="robots" content="noindex">
@@ -725,7 +725,7 @@ summary{cursor:pointer;font-weight:600}
     <p class="err" id="err" role="alert" hidden></p>
     <section class="box" id="ort" hidden></section>
     <section class="box" id="fahrt" hidden></section>
-    <section><h2>Meine Ziele</h2><ul id="list"></ul></section>
+    <section><h2>Meine Ziele</h2><ul id="list"></ul><div id="sync" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"></div></section>
   </div>
   <div id="map" aria-label="Karte"></div>
 </div>
@@ -739,7 +739,7 @@ summary{cursor:pointer;font-weight:600}
 <script>
 "use strict";
 var Z=[],F=[],S=null,P=null,T={bereit:false,auto:""},tokBox=false,sendet=false,meld=null,V=[],vi=-1,R=null,bereit=false,tt,st,such=0,rn=0,$=function(i){return document.getElementById(i)};
-var KV="mytesla_ziele",KS="mytesla_start",PH="https://photon.komoot.io/";
+var KV="mytesla_ziele",KS="mytesla_start",KD="mytesla_geloescht",PH="https://photon.komoot.io/";
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
 var TK="mytesla_token",A="https://api.myteslamate.com/api/1/vehicles";
 function lies(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
@@ -774,7 +774,37 @@ function einlesen(q){var g=q.match(/https?:\/\/\S+/)[0],u;try{u=new URL(g)}catch
   if(!n.length)throw new Error("In diesem Link steckt kein Ziel.");return{ziele:n.slice(0,10)}}
 function fehler(t){$("err").textContent=t||"";$("err").hidden=!t}
 function toast(t,label,fn){clearTimeout(tt);var e=$("toast");e.textContent=t;if(fn){var b=document.createElement("button");b.textContent=label;b.onclick=function(){e.hidden=true;fn()};e.appendChild(b)}e.hidden=false;tt=setTimeout(function(){e.hidden=true},fn?7000:3000)}
-function save(){if(bereit)post(KV,{value:Z}).catch(function(){fehler("Die Ziele konnten nicht gespeichert werden. Ist der private Modus aktiv?")})}
+var GK="mytesla_github",GR="https://api.github.com/repos/dgujen/mytesla-daten";
+function ghRuf(k,p,d){return fetch(GR+p,{method:d?"PUT":"GET",cache:"no-store",headers:{Authorization:"Bearer "+k,Accept:"application/vnd.github+json"},body:d?JSON.stringify(d):undefined}).catch(function(){throw new Error("GitHub ist nicht erreichbar. Deine Ziele bleiben hier gespeichert.")})}
+function ghFehler(r){if(r.status===401)throw new Error("SCHLUESSEL: GitHub lehnt den Schlüssel ab. Ist er abgelaufen?");if(r.status===403)throw new Error("Der Schlüssel darf nicht schreiben. Bei GitHub muss «Contents» auf «Read and write» stehen.");throw new Error("GitHub meldet einen Fehler ("+r.status+").")}
+function ghStatus(){return Promise.resolve(!!lies(GK))}
+function ghSchluessel(k){return ghRuf(k,"").then(function(r){if(r.status===404)throw new Error("Der Schlüssel hat keinen Zugriff auf mytesla-daten. Prüfe «Only select repositories».");if(!r.ok)ghFehler(r);return r.json()}).then(function(j){if(!j.private)throw new Error("Das Projekt mytesla-daten ist öffentlich. Stelle es zuerst auf privat.");localStorage.setItem(GK,JSON.stringify(k))})}
+function ghLesen(){return ghRuf(lies(GK),"/contents/ziele.json").then(function(r){if(r.status===404)return{daten:null,sha:""};if(!r.ok)ghFehler(r);return r.json().then(function(j){var b=atob(j.content.replace(/\s/g,"")),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);try{return{daten:JSON.parse(new TextDecoder().decode(u)),sha:j.sha}}catch(e){throw new Error("Die Datei ziele.json bei GitHub ist beschädigt.")}})})}
+function ghSchreiben(d,sha){var u=new TextEncoder().encode(JSON.stringify(d,null,1)),b="";u.forEach(function(c){b+=String.fromCharCode(c)});var o={message:"MyTesla Abgleich",content:btoa(b)};if(sha)o.sha=sha;return ghRuf(lies(GK),"/contents/ziele.json",o).then(function(r){if(r.status===409||r.status===422)throw new Error("KONFLIKT");if(!r.ok)ghFehler(r)})}
+/* Abgleich PC <-> iPhone ueber das private GitHub-Projekt */
+var D={},G={an:false,box:false,t:"",f:false,laeuft:false,nochmal:false},syT;
+function kopie(z){var o={};["id","name","adresse","lat","lng","text","link","art","fund","geprueft","fehlt","t"].forEach(function(k){if(z[k]!==undefined&&z[k]!==null&&z[k]!=="")o[k]=z[k]});o.t=o.t||1;return o}
+function mische(a,b){var tot={},m={};[a.geloescht||{},b.geloescht||{}].forEach(function(g){Object.keys(g).forEach(function(k){if(typeof g[k]==="number")tot[k]=Math.max(tot[k]||0,g[k])})});
+  (a.ziele||[]).concat(b.ziele||[]).forEach(function(z){if(!z||typeof z.id!=="string"||typeof z.name!=="string")return;z=kopie(z);var x=m[z.id];if(!x||z.t>x.t||(z.t===x.t&&JSON.stringify(z)>JSON.stringify(x)))m[z.id]=z});
+  var alt={},ers={};Object.keys(m).sort().forEach(function(k){var z=m[k];if((tot[k]||0)>=z.t){delete m[k];return}var t=txt(z);if(alt[t]){ers[k]=alt[t];tot[k]=Math.max(tot[k]||0,z.t);delete m[k]}else{alt[t]=k;delete tot[k]}});
+  var zl=Object.keys(m).map(function(k){return m[k]}).sort(function(x,y){return y.t-x.t||(x.id<y.id?-1:1)}),g={};Object.keys(tot).sort().forEach(function(k){g[k]=tot[k]});return{d:{v:1,ziele:zl,geloescht:g},ers:ers}}
+function synZeige(){var e=$("sync"),h;if(G.box)h='<form id="synf" class="box"><b>Abgleich zwischen PC und iPhone</b><p class="mut">GitHub-Schlüssel (beginnt mit github_pat_) hier einfügen. Auf dem anderen Gerät denselben Schlüssel eingeben.</p><input id="synk" type="password" autocomplete="off" aria-label="GitHub-Schlüssel" placeholder="Schlüssel einfügen" style="width:100%;font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px"><div class="row"><button class="btn p" id="synb">Verbinden</button><button class="btn" type="button" data-a="synzu">Abbrechen</button></div></form>';
+  else h=G.an?'<button class="lnk" data-a="syn">Jetzt abgleichen</button>':'<button class="lnk" data-a="synauf">Abgleich PC ↔ iPhone einrichten</button>';
+  e.innerHTML=(G.t?'<p class="'+(G.f?"err":"mut")+'" role="status">'+esc(G.t)+"</p>":"")+h}
+function abgleich(v){if(!G.an||!bereit)return Promise.resolve();if(G.laeuft){G.nochmal=true;return Promise.resolve()}G.laeuft=true;v=v||0;
+  return ghLesen().then(function(r){var fern=r.daten||{v:1,ziele:[],geloescht:{}},m=mische(fern,{ziele:Z,geloescht:D}),neu=JSON.stringify(m.d.ziele)!==JSON.stringify(Z.map(kopie));
+    D=m.d.geloescht;if(neu){Z=m.d.ziele;F=F.map(function(i){return m.ers[i]||i}).filter(function(i,k,a){return a.indexOf(i)===k&&Z.some(function(z){return z.id===i})});lokal();if(!tokBox)render()}else lokal();
+    if(JSON.stringify(m.d)!==JSON.stringify(mische(fern,{}).d)||!r.daten)return ghSchreiben(m.d,r.sha)})
+  .then(function(){G.laeuft=false;G.f=false;G.t="✓ Abgeglichen um "+new Date().toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+" · "+Z.length+(Z.length===1?" Ziel":" Ziele");synZeige();if(G.nochmal){G.nochmal=false;return abgleich()}},
+    function(x){G.laeuft=false;if(x.message==="KONFLIKT"&&v<4)return warte2(400+Math.random()*600).then(function(){return abgleich(v+1)});G.nochmal=false;G.f=true;G.t=x.message==="KONFLIKT"?"Der Abgleich hat gerade nicht geklappt. Er wird später wiederholt.":x.message.replace(/^SCHLUESSEL: /,"").replace(/^Unbekannte.*/,"Bitte MyWork einmal neu starten.");if(x.message.indexOf("SCHLUESSEL: ")===0){G.an=false;G.box=true}synZeige()})}
+function warte2(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function synStart(){ghStatus().then(function(j){G.an=!!j;synZeige();abgleich()}).catch(function(){synZeige()})}
+function synVerbinden(){var k=$("synk").value.trim();if(!k)return;var b=$("synb");b.disabled=true;b.textContent="Wird geprüft …";ghSchluessel(k).then(function(){G.an=true;G.box=false;G.f=false;G.t="Wird abgeglichen …";synZeige();return abgleich()}).catch(function(x){G.f=true;G.t=x.message.replace(/^SCHLUESSEL: /,"").replace(/^Unbekannte.*/,"Bitte MyWork einmal neu starten.");synZeige()})}
+document.addEventListener("submit",function(e){if(e.target.id==="synf"){e.preventDefault();synVerbinden()}});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)abgleich()});
+setInterval(function(){if(!document.hidden&&!G.box)abgleich()},60000);
+function lokal(){return Promise.all([post(KV,{value:Z}),post(KD,{value:D})])}
+function save(){if(!bereit)return;lokal().catch(function(){fehler("Die Ziele konnten nicht gespeichert werden.")});clearTimeout(syT);syT=setTimeout(abgleich,800)}
 function voll(z){return z.name==="Punkt auf der Karte"?z.adresse:[z.name,z.adresse].filter(Boolean).join(", ")}
 function txt(z){return z.text||voll(z)}
 function hat(z){return z&&typeof z.lat==="number"&&typeof z.lng==="number"}
@@ -825,11 +855,11 @@ function link(q){zu();var inp=$("in");inp.disabled=true;fehler("");
 karte.on("click",function(e){var n=++such;zu();fetch(PH+"reverse?lang=de&lat="+e.latlng.lat+"&lon="+e.latlng.lng).then(function(r){return r.json()}).then(function(j){if(n!==such)return;var z=j.features[0]?ausFoto(j.features[0]):{name:"Punkt auf der Karte",adresse:e.latlng.lat.toFixed(5)+","+e.latlng.lng.toFixed(5),geprueft:true};z.lat=e.latlng.lat;z.lng=e.latlng.lng;P=z;render()}).catch(function(){fehler("Die Adresse zu diesem Punkt konnte nicht geladen werden.")})});
 
 /* Ziele und Fahrt */
-function merke(z){z.text=voll(z);var d=Z.find(function(x){return txt(x)===z.text});if(d){if(!hat(d)&&hat(z)){d.lat=z.lat;d.lng=z.lng;d.geprueft=true;d.fehlt=false}return d.id}z.id="z"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);Z.unshift(z);return z.id}
+function merke(z){z.text=voll(z);var d=Z.find(function(x){return txt(x)===z.text});if(d){if(!hat(d)&&hat(z)){d.lat=z.lat;d.lng=z.lng;d.geprueft=true;d.fehlt=false;d.t=Date.now()}return d.id}z.id="z"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);z.t=Date.now();Z.unshift(z);return z.id}
 function wahl(id){meld=null;var k=F.indexOf(id);if(k>=0)F.splice(k,1);else if(F.length>=10)return toast("Höchstens 10 Ziele pro Route.");else F.push(id);nach()}
 function nach(){R=null;render();passe();
   var offen=fahrt().filter(function(z){return!hat(z)});
-  Promise.all(offen.map(function(z){return finde(txt(z),1).then(function(a){if(a[0]){z.lat=a[0].lat;z.lng=a[0].lng;z.fund=voll(a[0]);z.fehlt=false}else z.fehlt=true})})).catch(function(){fehler("Die Suche ist gerade nicht erreichbar.")}).then(function(){if(offen.length){save();render();passe()}route()})}
+  Promise.all(offen.map(function(z){return finde(txt(z),1).then(function(a){if(a[0]){z.lat=a[0].lat;z.lng=a[0].lng;z.fund=voll(a[0]);z.fehlt=false}else z.fehlt=true;z.t=Date.now()})})).catch(function(){fehler("Die Suche ist gerade nicht erreichbar.")}).then(function(){if(offen.length){save();render();passe()}route()})}
 function route(){var a=fahrt(),n=++rn;if(!hat(S)||!a.length||!a.every(hat))return;
   fetch("https://router.project-osrm.org/route/v1/driving/"+[S].concat(a).map(function(z){return z.lng.toFixed(6)+","+z.lat.toFixed(6)}).join(";")+"?overview=full&geometries=geojson").then(function(r){return r.json()}).then(function(j){if(n!==rn)return;var r=j.routes&&j.routes[0];if(!r)throw 0;
     R={km:r.distance/1000,min:Math.round(r.duration/60),linie:r.geometry.coordinates.map(function(c){return[c[1],c[0]]})};render();karte.fitBounds(R.linie,{padding:[40,40]})}).catch(function(){if(n===rn){R={fehler:1,linie:[]};render()}})}
@@ -857,16 +887,19 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-a]")
   if(a==="gps"){if(!navigator.geolocation)return fehler("Der Standort ist nicht verfügbar.");toast("Standort wird gesucht …");navigator.geolocation.getCurrentPosition(function(p){S={name:"Mein Standort",adresse:"",lat:p.coords.latitude,lng:p.coords.longitude};post(KS,{value:S});nach()},function(){fehler("Der Standort wurde nicht freigegeben. Erlaube ihn in den iPhone-Einstellungen unter Datenschutz → Ortungsdienste.")},{timeout:15000})}
   if(a==="pzu"){P=null;render()}
   if(a==="pick")wahl(id);
-  if(a==="del"){var weg=Z.splice(i,1)[0];F=F.filter(function(x){return x!==id});save();nach();toast("«"+weg.name+"» gelöscht","Rückgängig",function(){Z.splice(i,0,weg);save();render()})}
+  if(a==="del"){var weg=Z.splice(i,1)[0];D[id]=Date.now();F=F.filter(function(x){return x!==id});save();nach();toast("«"+weg.name+"» gelöscht","Rückgängig",function(){weg.t=Date.now()+1;delete D[id];Z.splice(i,0,weg);save();render()})}
   if(a==="up"){var n=+b.dataset.i,x=F[n];F[n]=F[n-1];F[n-1]=x;nach()}
   if(a==="maps")window.open(url(fahrt()),"_blank","noopener");
   if(a==="send")sende(fahrt()[+b.dataset.i]);
+  if(a==="synauf"){G.box=true;G.t="";synZeige();$("synk").focus()}
+  if(a==="synzu"){G.box=false;G.t="";synZeige()}
+  if(a==="syn"){G.f=false;G.t="Wird abgeglichen …";synZeige();warte2(400).then(function(){return abgleich()})}
   if(a==="tokzu"){tokBox=false;meld=null;render()}
 });
 document.addEventListener("submit",function(e){if(e.target.id==="tokf"){e.preventDefault();tokenSpeichern()}});
 render();
 api("status").then(function(j){T=j}).catch(function(){});
-Z=lies(KV);if(!Array.isArray(Z))Z=[];S=lies(KS);if(!hat(S))S=null;bereit=true;render();if(S)karte.setView([S.lat,S.lng],12);
+Z=lies(KV);if(!Array.isArray(Z))Z=[];S=lies(KS);if(!hat(S))S=null;D=lies(KD)||{};bereit=true;render();synStart();if(S)karte.setView([S.lat,S.lng],12);
 </script>
 </body>
 </html>
