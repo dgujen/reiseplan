@@ -874,7 +874,7 @@ function synVerbinden(){var k=$("synk").value.trim();if(!k)return;var b=$("synb"
 document.addEventListener("submit",function(e){if(e.target.id==="synf"){e.preventDefault();synVerbinden()}});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)abgleich()});
 setInterval(function(){if(!document.hidden&&!G.box)abgleich()},60000);
-var VERSION="13";
+var VERSION="14";
 function neueVersion(){fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^\d+$/.test(v)||+v<=+VERSION)return;try{if(sessionStorage.getItem("mt_v")===v)return;sessionStorage.setItem("mt_v",v)}catch(e){return}location.replace("?v="+v)}).catch(function(){})}
 neueVersion();document.addEventListener("visibilitychange",function(){if(!document.hidden&&!sendet)neueVersion()});
 /* Eigene Listen (wie «Meine Maps») */
@@ -1114,7 +1114,7 @@ function n3Start(){if(!NAV||!N3D||N3)return;var ich=NAV;n3Lib().then(function(){
       m.addLayer({id:"nrw",type:"line",source:"nr",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#ffffff","line-width":13}});
       m.addLayer({id:"nrl",type:"line",source:"nr",layout:{"line-cap":"round","line-join":"round"},paint:NAV.mod==="fuss"?{"line-color":"#2563c9","line-width":8,"line-dasharray":[0.1,1.6]}:{"line-color":NAV.mod==="velo"?"#6b2fb3":"#0f6b5c","line-width":8}});
       try{if(m.getLayer("building-3d"))m.setPaintProperty("building-3d","fill-extrusion-opacity",.55)}catch(e){}
-      var pe=document.createElement("div");pe.className="n3p";pe.innerHTML='<svg width="58" height="58" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="rgba(37,99,201,.22)"/><path d="M22 7l10 26-10-6-10 6z" fill="#2563c9" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+      var pe=document.createElement("div");pe.className="n3p";pe.innerHTML='<svg width="58" height="58" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="rgba(217,45,32,.22)"/><path d="M22 7l10 26-10-6-10 6z" fill="#d92d20" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
       N3.mk=new maplibregl.Marker({element:pe,rotationAlignment:"map",pitchAlignment:"map"}).setLngLat([p.lng,p.lat]).addTo(m);
       N3.bereit=true;n3Zeige(true)})}).catch(function(){if(NAV){NAV.meld="Die 3D-Karte konnte nicht geladen werden. MyTesla zeigt die flache Karte.";navZeige()}})}
 function n3Ende(){if(N3){try{N3.map.remove()}catch(e){}N3.div.remove();N3=null}}
